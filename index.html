@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuraVenice Studio</title>
+  <meta name="description" content="Estudio de imágenes con IA, local-first y privado. Tu clave y tu archivo viven solo en tu navegador.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Instrument Serif"', 'Georgia', 'serif'],
+            sans: ['Manrope', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            lagoon: { 950: '#0a0f11', 900: '#0f1619', 800: '#162126', 700: '#223037', 600: '#33454d' },
+            bone: { 100: '#ece7db', 300: '#b9b4a8', 500: '#85867f' },
+            verdi: { 400: '#6cc0ae', 500: '#4aa593' },
+            copper: { 400: '#d39a68', 500: '#c0824f' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body { background: #0a0f11; }
+    ::selection { background: #4aa59355; }
+    .stage { container-type: size; }
+    .frame-fit { width: min(100cqw, calc(100cqh * var(--ratio, 1))); aspect-ratio: var(--ratio, 1); }
+    .shimmer {
+      background: linear-gradient(110deg, #162126 30%, #223037 50%, #162126 70%);
+      background-size: 220% 100%;
+      animation: shimmer 1.8s linear infinite;
+    }
+    @keyframes shimmer { to { background-position: -220% 0; } }
+    .scan { animation: scan 2.4s ease-in-out infinite; }
+    @keyframes scan { 0%, 100% { transform: translateY(-10%); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(110%); } }
+    .spin { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    dialog::backdrop { background: rgba(5, 8, 9, 0.75); backdrop-filter: blur(4px); }
+    .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #223037; border-radius: 8px; }
+    .scroll-thin { scrollbar-width: thin; scrollbar-color: #223037 transparent; }
+    @media (prefers-reduced-motion: reduce) {
+      .shimmer, .scan, .spin { animation: none; }
+    }
+    :focus-visible { outline: 2px solid #6cc0ae; outline-offset: 2px; }
+  </style>
+</head>
+<body class="font-sans text-bone-100 bg-lagoon-950 min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col antialiased">
+
+  <!-- Header -->
+  <header class="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 h-14 border-b border-lagoon-700 bg-lagoon-900/80 backdrop-blur">
+    <div class="flex items-center gap-3">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <circle cx="14" cy="14" r="13" stroke="#4aa593" stroke-width="1.5"/>
+        <path d="M5 16c3-5 7-5 9 0s6 5 9 0" stroke="#d39a68" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M7 11c2.5-3 5-3 7 0s4.5 3 7 0" stroke="#ece7db" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>
+      </svg>
+      <span class="font-display text-2xl leading-none tracking-wide">AuraVenice <span class="text-bone-300">Studio</span></span>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div id="statusPill" class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold border-amber-500/40 bg-amber-500/10 text-amber-300" role="status">
+        <span id="statusDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+        <span id="statusText">Modo Simulación</span>
+      </div>
+      <button id="keyBtn" type="button" class="flex items-center gap-2 rounded-lg border border-lagoon-600 bg-lagoon-800 hover:bg-lagoon-700 transition px-3 py-1.5 text-sm font-semibold">
+        <i data-lucide="key-round" class="h-4 w-4"></i>
+        <span>API Key</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row">
+
+    <!-- Controles -->
+    <aside class="lg:w-[400px] shrink-0 lg:overflow-y-auto scroll-thin border-b lg:border-b-0 lg:border-r border-lagoon-700 bg-lagoon-900 p-4 sm:p-5 space-y-6">
+
+      <section aria-labelledby="h-styles">
+        <h2 id="h-styles" class="font-display text-xl mb-3">Direcciones visuales</h2>
+        <div class="grid grid-cols-2 gap-2.5" id="styleCards">
+          <button type="button" data-style="cine" class="style-card group relative overflow-hidden rounded-xl border border-lagoon-600 p-3 text-left transition hover:border-verdi-500">
+            <span class="absolute inset-0 opacity-40" style="background:linear-gradient(135deg,#e0a066 0%,#2f7f86 100%)"></span>
+            <span class="relative block text-sm font-bold">Retrato cinematográfico</span>
+            <span class="relative block text-xs text-bone-100/80 mt-1">Luz de Rembrandt, lente 85 mm, grano de película.</span>
+          </button>
+          <button type="button" data-style="dark" class="style-card group relative overflow-hidden rounded-xl border border-lagoon-600 p-3 text-left transition hover:border-verdi-500">
+            <span class="absolute inset-0 opacity-40" style="background:linear-gradient(135deg,#16201f 0%,#8a5a44 100%)"></span>
+            <span class="relative block text-sm font-bold">Arte oscuro surrealista</span>
+            <span class="relative block text-xs text-bone-100/80 mt-1">Claroscuro, niebla y atmósfera onírica.</span>
+          </button>
+          <button type="button" data-style="neon" class="style-card group relative overflow-hidden rounded-xl border border-lagoon-600 p-3 text-left transition hover:border-verdi-500">
+            <span class="absolute inset-0 opacity-40" style="background:linear-gradient(135deg,#ff2bd6 0%,#18e0ff 100%)"></span>
+            <span class="relative block text-sm font-bold">Neón cyberpunk</span>
+            <span class="relative block text-xs text-bone-100/80 mt-1">Calles mojadas, rótulos magenta y cian.</span>
+          </button>
+          <button type="button" data-style="raw" class="style-card group relative overflow-hidden rounded-xl border border-lagoon-600 p-3 text-left transition hover:border-verdi-500">
+            <span class="absolute inset-0 opacity-40" style="background:linear-gradient(135deg,#c9c2b2 0%,#7d8a8f 100%)"></span>
+            <span class="relative block text-sm font-bold">Fotorrealismo crudo</span>
+            <span class="relative block text-xs text-bone-100/80 mt-1">Foto sin retoque, luz natural, nitidez real.</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="space-y-4" aria-labelledby="h-prompt">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="prompt" id="h-prompt" class="font-display text-xl">Prompt creativo</label>
+            <button type="button" id="clearPrompt" class="flex items-center gap-1.5 text-xs text-bone-300 hover:text-bone-100 transition">
+              <i data-lucide="eraser" class="h-3.5 w-3.5"></i> Limpiar
+            </button>
+          </div>
+          <textarea id="prompt" rows="5" maxlength="1500" placeholder="Describe la escena: sujeto, luz, lente, atmósfera…" class="w-full resize-y rounded-xl bg-lagoon-950 border border-lagoon-600 focus:border-verdi-500 focus:outline-none px-3.5 py-3 text-sm leading-relaxed placeholder:text-bone-500"></textarea>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="negative" class="text-sm font-semibold">Prompt negativo</label>
+            <button type="button" id="clearNegative" class="flex items-center gap-1.5 text-xs text-bone-300 hover:text-bone-100 transition">
+              <i data-lucide="eraser" class="h-3.5 w-3.5"></i> Limpiar
+            </button>
+          </div>
+          <textarea id="negative" rows="3" maxlength="1500" placeholder="Lo que no quieres ver: texto, manos deformes, baja calidad…" class="w-full resize-y rounded-xl bg-lagoon-950 border border-lagoon-600 focus:border-verdi-500 focus:outline-none px-3.5 py-3 text-sm leading-relaxed placeholder:text-bone-500"></textarea>
+        </div>
+      </section>
+
+      <section class="space-y-4" aria-labelledby="h-format">
+        <h2 id="h-format" class="font-display text-xl">Modelo y formato</h2>
+
+        <div>
+          <label for="model" class="block text-sm font-semibold mb-1.5">Modelo abierto</label>
+          <select id="model" class="w-full rounded-xl bg-lagoon-950 border border-lagoon-600 focus:border-verdi-500 focus:outline-none px-3.5 py-2.5 text-sm">
+            <option value="fluently-xl">fluently-xl · rápido y versátil</option>
+            <option value="flux-dev">flux-dev · detalle y fidelidad al prompt</option>
+            <option value="pony-realism">pony-realism · realismo expresivo</option>
+            <option value="lustify-sdxl">lustify-sdxl · sin restricciones, estilo fotográfico</option>
+          </select>
+        </div>
+
+        <div>
+          <span class="block text-sm font-semibold mb-1.5">Relación de aspecto</span>
+          <div class="grid grid-cols-3 gap-2" id="aspectGroup" role="radiogroup" aria-label="Relación de aspecto">
+            <button type="button" role="radio" data-aspect="1:1" class="aspect-btn rounded-xl border px-2 py-2.5 text-center transition">
+              <span class="block text-sm font-bold">1:1</span>
+              <span class="block text-[11px] text-bone-300">Cuadrado<br>1024×1024</span>
+            </button>
+            <button type="button" role="radio" data-aspect="16:9" class="aspect-btn rounded-xl border px-2 py-2.5 text-center transition">
+              <span class="block text-sm font-bold">16:9</span>
+              <span class="block text-[11px] text-bone-300">Cine<br>1280×720</span>
+            </button>
+            <button type="button" role="radio" data-aspect="9:16" class="aspect-btn rounded-xl border px-2 py-2.5 text-center transition">
+              <span class="block text-sm font-bold">9:16</span>
+              <span class="block text-[11px] text-bone-300">Vertical<br>720×1280</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="seed" class="block text-sm font-semibold mb-1.5">Semilla <span class="font-normal text-bone-500">(opcional)</span></label>
+          <div class="flex gap-2">
+            <input id="seed" type="number" inputmode="numeric" min="0" max="999999999" step="1" placeholder="Aleatoria" class="flex-1 min-w-0 rounded-xl bg-lagoon-950 border border-lagoon-600 focus:border-verdi-500 focus:outline-none px-3.5 py-2.5 text-sm placeholder:text-bone-500">
+            <button type="button" id="randomSeed" class="rounded-xl border border-lagoon-600 bg-lagoon-800 hover:bg-lagoon-700 transition px-3.5" aria-label="Semilla aleatoria" title="Semilla aleatoria">
+              <i data-lucide="dices" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <label class="flex items-start justify-between gap-4 rounded-xl border border-lagoon-600 bg-lagoon-950 px-3.5 py-3 cursor-pointer">
+          <span>
+            <span class="block text-sm font-bold">Libertad creativa total</span>
+            <span class="block text-xs text-bone-300 mt-0.5">Safe Mode desactivado. Envía <code class="text-verdi-400">safe_mode: false</code> a Venice.</span>
+          </span>
+          <span class="relative shrink-0 mt-0.5">
+            <input id="unfiltered" type="checkbox" class="peer sr-only" checked>
+            <span class="block h-6 w-11 rounded-full bg-lagoon-600 peer-checked:bg-verdi-500 transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-verdi-400"></span>
+            <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-bone-100 transition peer-checked:translate-x-5"></span>
+          </span>
+        </label>
+      </section>
+
+      <button id="generateBtn" type="button" class="w-full flex items-center justify-center gap-2.5 rounded-xl bg-verdi-500 hover:bg-verdi-400 text-lagoon-950 font-bold py-3.5 transition disabled:opacity-60 disabled:cursor-not-allowed">
+        <i data-lucide="sparkles" class="h-5 w-5" id="genIcon"></i>
+        <span id="genLabel">Generar</span>
+      </button>
+      <p class="text-[11px] text-bone-500 text-center -mt-3">Atajo: Ctrl + Enter</p>
+    </aside>
+
+    <!-- Visor -->
+    <section class="relative flex-1 min-h-[440px] lg:min-h-0 bg-lagoon-950" aria-label="Visor">
+      <div id="stage" class="stage absolute inset-0 flex items-center justify-center p-4 sm:p-8">
+
+        <div id="emptyState" class="max-w-sm text-center">
+          <svg class="mx-auto mb-6" width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" stroke="#33454d" stroke-width="1.5"/>
+            <path d="M10 36c7-11 15-11 22 0s15 11 22 0" stroke="#4aa593" stroke-width="2" stroke-linecap="round"/>
+            <path d="M14 26c6-8 12-8 18 0s12 8 18 0" stroke="#d39a68" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
+          </svg>
+          <h1 class="font-display text-4xl leading-tight">Tu lienzo está en blanco</h1>
+          <p class="mt-3 text-sm text-bone-300 leading-relaxed">Elige una dirección visual, escribe tu prompt y pulsa Generar. Sin clave de Venice, el estudio crea arte de muestra para que pruebes todo el flujo.</p>
+        </div>
+
+        <div id="loadingState" class="hidden frame-fit relative overflow-hidden rounded-2xl border border-lagoon-600 shimmer" style="--ratio:1">
+          <div class="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-verdi-400/25 to-transparent scan"></div>
+          <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-6">
+            <i data-lucide="loader-circle" class="h-7 w-7 text-verdi-400 spin"></i>
+            <p id="loadingMsg" class="text-sm font-semibold">Preparando el lienzo…</p>
+            <p id="loadingSub" class="text-xs text-bone-300"></p>
+          </div>
+        </div>
+
+        <div id="errorState" class="hidden max-w-md text-center">
+          <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 border border-red-500/40">
+            <i data-lucide="triangle-alert" class="h-6 w-6 text-red-400"></i>
+          </div>
+          <h2 class="font-display text-3xl">No se pudo generar la imagen</h2>
+          <p id="errorMsg" class="mt-3 text-sm text-bone-300 leading-relaxed"></p>
+          <button id="retryBtn" type="button" class="mt-5 rounded-lg border border-lagoon-600 bg-lagoon-800 hover:bg-lagoon-700 transition px-4 py-2 text-sm font-semibold">Intentar de nuevo</button>
+        </div>
+
+        <figure id="resultState" class="hidden absolute inset-0 m-0 flex items-center justify-center p-4 sm:p-8 pb-24">
+          <img id="resultImg" alt="Imagen generada" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl shadow-black/60 border border-lagoon-700">
+        </figure>
+      </div>
+
+      <div id="floatBar" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[calc(100%-2rem)]">
+        <div class="flex items-center gap-1.5 rounded-2xl border border-lagoon-600 bg-lagoon-900/90 backdrop-blur px-2 py-2 shadow-xl shadow-black/50">
+          <button id="remixBtn" type="button" class="flex items-center gap-2 rounded-xl hover:bg-lagoon-700 transition px-3.5 py-2 text-sm font-semibold">
+            <i data-lucide="repeat-2" class="h-4 w-4 text-copper-400"></i> Remix
+          </button>
+          <span class="h-6 w-px bg-lagoon-600"></span>
+          <button id="downloadBtn" type="button" class="flex items-center gap-2 rounded-xl hover:bg-lagoon-700 transition px-3.5 py-2 text-sm font-semibold">
+            <i data-lucide="download" class="h-4 w-4 text-verdi-400"></i> Descargar PNG
+          </button>
+          <span class="hidden sm:block h-6 w-px bg-lagoon-600"></span>
+          <span id="metaInfo" class="hidden sm:block px-3 text-xs text-bone-300 whitespace-nowrap"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Archivo local -->
+  <footer class="shrink-0 border-t border-lagoon-700 bg-lagoon-900">
+    <div class="flex items-center justify-between px-4 sm:px-6 pt-2.5">
+      <h2 class="font-display text-lg">Archivo privado <span id="historyCount" class="text-sm font-sans text-bone-500"></span></h2>
+      <button id="clearHistory" type="button" class="flex items-center gap-1.5 text-xs text-bone-300 hover:text-red-300 transition">
+        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i> Borrar todo
+      </button>
+    </div>
+    <div id="historyStrip" class="flex gap-2.5 overflow-x-auto scroll-thin px-4 sm:px-6 py-3 min-h-[104px] items-center">
+      <p id="historyEmpty" class="text-xs text-bone-500">Tus creaciones aparecerán aquí y se guardan solo en este navegador.</p>
+    </div>
+  </footer>
+
+  <!-- Diálogo API Key -->
+  <dialog id="keyDialog" class="w-[min(92vw,460px)] rounded-2xl border border-lagoon-600 bg-lagoon-900 text-bone-100 p-0">
+    <div class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <h2 class="font-display text-3xl leading-none">Clave de Venice AI</h2>
+        <button type="button" id="keyClose" class="text-bone-300 hover:text-bone-100" aria-label="Cerrar">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <p class="text-sm text-bone-300 leading-relaxed">La clave se guarda únicamente en el <code class="text-verdi-400">localStorage</code> de este navegador y solo se envía a <code class="text-verdi-400">api.venice.ai</code>. Nunca se escribe en el código ni en GitHub.</p>
+      <div>
+        <label for="keyInput" class="block text-sm font-semibold mb-1.5">API Key</label>
+        <div class="flex gap-2">
+          <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Pega tu clave aquí" class="flex-1 min-w-0 rounded-xl bg-lagoon-950 border border-lagoon-600 focus:border-verdi-500 focus:outline-none px-3.5 py-2.5 text-sm">
+          <button type="button" id="keyToggle" class="rounded-xl border border-lagoon-600 bg-lagoon-800 hover:bg-lagoon-700 transition px-3.5 text-xs font-semibold">Ver</button>
+        </div>
+        <p id="keyHint" class="mt-2 text-xs text-bone-500"></p>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button type="button" id="keyRemove" class="rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10 transition px-4 py-2 text-sm font-semibold">Quitar clave</button>
+        <button type="button" id="keySave" class="rounded-lg bg-verdi-500 hover:bg-verdi-400 text-lagoon-950 transition px-4 py-2 text-sm font-bold">Guardar clave</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Avisos -->
+  <div id="toasts" class="fixed top-16 right-4 z-50 flex flex-col gap-2 w-[min(92vw,340px)] pointer-events-none" aria-live="polite"></div>
+
+  <script>
+(() => {
+  'use strict';
+
+  /* ---------- Constantes ---------- */
+  const LS_KEY = 'auravenice.apiKey';
+  const LS_HIST = 'auravenice.history';
+  const MAX_HISTORY = 24;
+  const API_URL = 'https://api.venice.ai/api/v1/image/generate';
+
+  const ASPECTS = {
+    '1:1': { w: 1024, h: 1024 },
+    '16:9': { w: 1280, h: 720 },
+    '9:16': { w: 720, h: 1280 }
+  };
+
+  const STYLES = {
+    cine: 'cinematic portrait, Rembrandt lighting, 85mm lens f/1.4, shallow depth of field, 35mm film grain, teal and orange color grading, highly detailed skin texture',
+    dark: 'dark surrealism, dreamlike atmosphere, drifting fog, chiaroscuro, ominous mood, intricate details, oil painting texture, muted palette, eerie glow',
+    neon: 'neon cyberpunk, rain-soaked streets, glowing magenta and cyan signs, volumetric light, reflective wet asphalt, futuristic megacity, blade runner mood',
+    raw: 'raw photo, photorealistic, natural lighting, unretouched, visible pores, candid, DSLR, sharp focus, 8k'
+  };
+
+  const LOADING_STEPS = [
+    ['Preparando el lienzo…', 'Cargando el modelo'],
+    ['Interpretando tu prompt…', 'Separando sujeto, luz y atmósfera'],
+    ['Difundiendo ruido…', 'Dando forma a la composición'],
+    ['Refinando detalles…', 'Ajustando textura y color'],
+    ['Últimos retoques…', 'Casi listo']
+  ];
+
+  /* ---------- Utilidades ---------- */
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* sin acceso */ } }
+  };
+
+  function refreshIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+  }
+
+  function toast(message, type = 'info') {
+    const colors = {
+      info: 'border-lagoon-600 bg-lagoon-800 text-bone-100',
+      ok: 'border-verdi-500/50 bg-lagoon-800 text-verdi-400',
+      warn: 'border-amber-500/50 bg-lagoon-800 text-amber-300',
+      error: 'border-red-500/50 bg-lagoon-800 text-red-300'
+    };
+    const el = document.createElement('div');
+    el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-sm shadow-lg shadow-black/40 ${colors[type] || colors.info}`;
+    el.textContent = message;
+    $('toasts').appendChild(el);
+    setTimeout(() => {
+      el.style.transition = 'opacity .3s';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 320);
+    }, 4200);
+  }
+
+  function loadImg(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      img.src = src;
+    });
+  }
+
+  async function makeThumb(src, max = 320) {
+    const img = await loadImg(src);
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  }
+
+  /* ---------- Estado ---------- */
+  const state = {
+    apiKey: store.get(LS_KEY) || '',
+    aspect: '1:1',
+    generating: false,
+    current: null,
+    history: []
+  };
+
+  /* ---------- Estado de conexión ---------- */
+  function renderStatus() {
+    const pill = $('statusPill');
+    const dot = $('statusDot');
+    const text = $('statusText');
+    const base = 'flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ';
+    if (state.apiKey) {
+      pill.className = base + 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+      dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+      text.textContent = 'Venice API Conectada';
+    } else {
+      pill.className = base + 'border-amber-500/40 bg-amber-500/10 text-amber-300';
+      dot.className = 'h-2 w-2 rounded-full bg-amber-400';
+      text.textContent = 'Modo Simulación';
+    }
+  }
+
+  /* ---------- Diálogo de API Key ---------- */
+  function openKeyDialog() {
+    const dlg = $('keyDialog');
+    $('keyInput').value = state.apiKey;
+    $('keyInput').type = 'password';
+    $('keyToggle').textContent = 'Ver';
+    $('keyHint').textContent = state.apiKey
+      ? 'Hay una clave guardada en este navegador.'
+      : 'Sin clave, el estudio funciona en Modo Simulación.';
+    $('keyRemove').classList.toggle('hidden', !state.apiKey);
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    setTimeout(() => $('keyInput').focus(), 30);
+  }
+
+  function closeKeyDialog() {
+    const dlg = $('keyDialog');
+    if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
+  }
+
+  function saveKey() {
+    const value = $('keyInput').value.trim();
+    if (value.length < 8) {
+      $('keyHint').textContent = 'La clave parece demasiado corta. Revisa que esté completa.';
+      return;
+    }
+    if (!store.set(LS_KEY, value)) {
+      toast('Tu navegador no permite guardar datos locales. La clave solo durará esta sesión.', 'warn');
+    }
+    state.apiKey = value;
+    renderStatus();
+    closeKeyDialog();
+    toast('Clave guardada. Las imágenes se generarán con Venice AI.', 'ok');
+  }
+
+  function removeKey() {
+    store.del(LS_KEY);
+    state.apiKey = '';
+    renderStatus();
+    closeKeyDialog();
+    toast('Clave eliminada. Volviste al Modo Simulación.', 'info');
+  }
+
+  /* ---------- Direcciones visuales ---------- */
+  function updateStyleCards() {
+    const p = $('prompt').value;
+    document.querySelectorAll('.style-card').forEach((btn) => {
+      const active = p.includes(STYLES[btn.dataset.style]);
+      btn.classList.toggle('ring-2', active);
+      btn.classList.toggle('ring-verdi-500', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function toggleStyle(key) {
+    const kw = STYLES[key];
+    const area = $('prompt');
+    let value = area.value;
+    if (value.includes(kw)) {
+      value = value.replace(', ' + kw, '').replace(kw + ', ', '').replace(kw, '');
+    } else {
+      value = value.trim() ? value.trim().replace(/[,\s]+$/, '') + ', ' + kw : kw;
+    }
+    area.value = value.trim();
+    updateStyleCards();
+  }
+
+  /* ---------- Formato ---------- */
+  function setAspect(key) {
+    if (!ASPECTS[key]) return;
+    state.aspect = key;
+    document.querySelectorAll('.aspect-btn').forEach((btn) => {
+      const on = btn.dataset.aspect === key;
+      btn.setAttribute('aria-checked', String(on));
+      btn.className = 'aspect-btn rounded-xl border px-2 py-2.5 text-center transition ' +
+        (on ? 'border-verdi-500 bg-verdi-500/10' : 'border-lagoon-600 bg-lagoon-950 hover:border-bone-500');
+    });
+  }
+
+  function aspectFromSize(w, h) {
+    for (const k of Object.keys(ASPECTS)) {
+      if (ASPECTS[k].w === w && ASPECTS[k].h === h) return k;
+    }
+    return '1:1';
+  }
+
+  function randomSeed() { return Math.floor(Math.random() * 999999999); }
+
+  /* ---------- Visor ---------- */
+  function showPanel(name) {
+    const map = {
+      empty: 'emptyState',
+      loading: 'loadingState',
+      error: 'errorState',
+      result: 'resultState'
+    };
+    Object.keys(map).forEach((k) => $(map[k]).classList.toggle('hidden', k !== name));
+    $('floatBar').classList.toggle('hidden', name !== 'result');
+  }
+
+  function showItem(item) {
+    state.current = item;
+    $('resultImg').src = item.image;
+    $('resultImg').alt = 'Imagen generada: ' + item.prompt.slice(0, 120);
+    $('metaInfo').textContent = `${item.model} · ${item.width}×${item.height} · semilla ${item.seed}` + (item.sim ? ' · simulación' : '');
+    showPanel('result');
+    highlightHistory();
+  }
+
+  function restoreViewer() {
+    if (state.current) showItem(state.current); else showPanel('empty');
+  }
+
+  /* ---------- Generación ---------- */
+  function setGenerating(on) {
+    state.generating = on;
+    $('generateBtn').disabled = on;
+    $('genLabel').textContent = on ? 'Generando…' : 'Generar';
+    $('genIcon').classList.toggle('spin', on);
+  }
+
+  async function runLoadingAnimation(stopSignal) {
+    let i = 0;
+    while (!stopSignal.done) {
+      const step = LOADING_STEPS[Math.min(i, LOADING_STEPS.length - 1)];
+      $('loadingMsg').textContent = step[0];
+      $('loadingSub').textContent = step[1];
+      i++;
+      await sleep(1100);
+    }
+  }
+
+  async function callVenice(params) {
+    const body = {
+      model: params.model,
+      prompt: params.prompt,
+      width: params.width,
+      height: params.height,
+      seed: params.seed,
+      format: 'png',
+      return_binary: false,
+      hide_watermark: true,
+      safe_mode: !params.unfiltered
+    };
+    if (params.negative) body.negative_prompt = params.negative;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 180000);
+    let res;
+    try {
+      res = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + state.apiKey
+        },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+    } catch (err) {
+      if (err.name === 'AbortError') throw new Error('Venice tardó demasiado en responder. Inténtalo de nuevo.');
+      throw new Error('No se pudo conectar con Venice AI. Revisa tu conexión a internet.');
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const j = await res.json();
+        detail = j.error || j.message || (j.details && JSON.stringify(j.details)) || '';
+        if (typeof detail !== 'string') detail = JSON.stringify(detail);
+      } catch (e) { /* sin cuerpo JSON */ }
+      const known = {
+        400: 'Venice rechazó los parámetros. Revisa el modelo, el prompt o el formato.',
+        401: 'La API Key no es válida. Compruébala en el botón API Key.',
+        402: 'Tu cuenta de Venice no tiene saldo suficiente.',
+        403: 'Tu clave no tiene permiso para esta operación.',
+        429: 'Demasiadas solicitudes seguidas. Espera unos segundos e inténtalo otra vez.'
+      };
+      const base = known[res.status] || `Venice respondió con el error ${res.status}.`;
+      throw new Error(detail ? `${base} (${detail.slice(0, 200)})` : base);
+    }
+
+    const type = res.headers.get('content-type') || '';
+    if (type.startsWith('image/')) {
+      const blob = await res.blob();
+      return await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = () => reject(new Error('No se pudo leer la imagen recibida.'));
+        fr.readAsDataURL(blob);
+      });
+    }
+    const data = await res.json();
+    const img = data && Array.isArray(data.images) ? data.images[0] : null;
+    if (!img) throw new Error('Venice no devolvió ninguna imagen. Prueba con otro prompt o modelo.');
+    return img.startsWith('data:') ? img : 'data:image/png;base64,' + img;
+  }
+
+  async function generate() {
+    if (state.generating) return;
+    const prompt = $('prompt').value.trim();
+    if (!prompt) {
+      toast('Escribe un prompt o elige una dirección visual antes de generar.', 'warn');
+      $('prompt').focus();
+      return;
+    }
+
+    const size = ASPECTS[state.aspect];
+    const seedRaw = $('seed').value.trim();
+    const seedNum = seedRaw === '' ? randomSeed() : Math.max(0, Math.min(999999999, parseInt(seedRaw, 10) || 0));
+    const params = {
+      prompt,
+      negative: $('negative').value.trim(),
+      model: $('model').value,
+      width: size.w,
+      height: size.h,
+      seed: seedNum,
+      unfiltered: $('unfiltered').checked
+    };
+
+    setGenerating(true);
+    $('loadingState').style.setProperty('--ratio', String(size.w / size.h));
+    showPanel('loading');
+    const signal = { done: false };
+    runLoadingAnimation(signal);
+
+    try {
+      let image;
+      let sim = false;
+      if (state.apiKey) {
+        image = await callVenice(params);
+      } else {
+        sim = true;
+        await sleep(2800 + Math.random() * 1400);
+        image = makeArt(params.width, params.height, params.seed, params.prompt);
+      }
+      const item = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        ts: Date.now(),
+        prompt: params.prompt,
+        negative: params.negative,
+        model: params.model,
+        aspect: state.aspect,
+        width: params.width,
+        height: params.height,
+        seed: params.seed,
+        unfiltered: params.unfiltered,
+        sim,
+        image,
+        thumb: ''
+      };
+      try { item.thumb = await makeThumb(image); } catch (e) { item.thumb = image; }
+      addHistory(item);
+      showItem(item);
+      if (sim) toast('Imagen de muestra creada en Modo Simulación.', 'info');
+    } catch (err) {
+      $('errorMsg').textContent = err.message || 'Ocurrió un error inesperado.';
+      showPanel('error');
+      toast('La generación falló.', 'error');
+    } finally {
+      signal.done = true;
+      setGenerating(false);
+    }
+  }
+
+  /* ---------- Arte de simulación (canvas local) ---------- */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const PALETTES = {
+    neon: ['#07060f', '#1a0b2e', '#ff2bd6', '#18e0ff', '#7a5cff'],
+    dark: ['#050807', '#16201f', '#5fb3a1', '#8a5a44', '#3d5a80'],
+    warm: ['#0b0908', '#2a1a12', '#e0a066', '#2f7f86', '#b84a2e'],
+    raw: ['#0e0f0f', '#2a2c2b', '#c9c2b2', '#7d8a8f', '#a58f7a'],
+    lagoon: ['#071012', '#12303a', '#4aa593', '#d39a68', '#e9e4d8']
+  };
+
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
+  function pickPalette(prompt, rng) {
+    const p = prompt.toLowerCase();
+    if (/ne[oó]n|cyber/.test(p)) return { key: 'neon', pal: PALETTES.neon };
+    if (/oscur|surreal|dark|sombr/.test(p)) return { key: 'dark', pal: PALETTES.dark };
+    if (/retrato|portrait|cinema|cine\b/.test(p)) return { key: 'warm', pal: PALETTES.warm };
+    if (/raw|crudo|foto|photo/.test(p)) return { key: 'raw', pal: PALETTES.raw };
+    const keys = Object.keys(PALETTES);
+    const key = keys[Math.floor(rng() * keys.length)];
+    return { key, pal: PALETTES[key] };
+  }
+
+  function makeArt(w, h, seed, prompt) {
+    const rng = mulberry32(seed + 17);
+    const { key, pal } = pickPalette(prompt, rng);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    const big = Math.max(w, h);
+
+    // Fondo
+    const bg = ctx.createLinearGradient(0, 0, w * rng(), h);
+    bg.addColorStop(0, pal[0]);
+    bg.addColorStop(1, pal[1]);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Orbes de luz
+    ctx.globalCompositeOperation = 'lighter';
+    const orbs = 5 + Math.floor(rng() * 4);
+    for (let i = 0; i < orbs; i++) {
+      const x = rng() * w;
+      const y = rng() * h;
+      const r = (0.2 + rng() * 0.45) * big;
+      const col = pal[2 + Math.floor(rng() * 3)];
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, hexA(col, 0.5));
+      g.addColorStop(1, hexA(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // Anillos suaves
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = hexA(pal[2 + Math.floor(rng() * 3)], 0.22);
+      ctx.lineWidth = 1 + rng() * 3;
+      ctx.beginPath();
+      ctx.arc(rng() * w, rng() * h, (0.15 + rng() * 0.4) * big, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Rejilla en perspectiva para neón
+    if (key === 'neon') {
+      const horizon = h * 0.62;
+      ctx.strokeStyle = hexA(pal[3], 0.35);
+      ctx.lineWidth = 1.2;
+      for (let i = -14; i <= 14; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + i * 12, horizon);
+        ctx.lineTo(w / 2 + i * w * 0.14, h);
+        ctx.stroke();
+      }
+      for (let j = 1; j < 9; j++) {
+        const y = horizon + Math.pow(j / 9, 2) * (h - horizon);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+    }
+
+    // Silueta con luz de contorno
+    if (/retrato|portrait|person|mujer|hombre|woman|man\b|girl|face|rostro/.test(prompt.toLowerCase()) || rng() > 0.5) {
+      const cx = w * (0.4 + rng() * 0.2);
+      const s = Math.min(w, h);
+      ctx.save();
+      ctx.shadowColor = hexA(pal[2], 0.9);
+      ctx.shadowBlur = s * 0.04;
+      ctx.fillStyle = '#050606';
+      ctx.beginPath();
+      ctx.ellipse(cx, h * 1.02, w * 0.3, h * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx, h * 0.46, s * 0.12, s * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Viñeta
+    const v = ctx.createRadialGradient(w / 2, h / 2, big * 0.2, w / 2, h / 2, big * 0.75);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,0.65)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, w, h);
+
+    // Grano
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 160;
+    const tctx = tile.getContext('2d');
+    const data = tctx.createImageData(160, 160);
+    for (let i = 0; i < data.data.length; i += 4) {
+      const n = Math.floor(rng() * 255);
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = n;
+      data.data[i + 3] = 255;
+    }
+    tctx.putImageData(data, 0, 0);
+    ctx.globalAlpha = 0.09;
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.fillStyle = ctx.createPattern(tile, 'repeat');
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+
+  /* ---------- Historial ---------- */
+  function persistHistory() {
+    return store.set(LS_HIST, JSON.stringify(state.history));
+  }
+
+  function loadHistory() {
+    const raw = store.get(LS_HIST);
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.history = parsed.filter((x) => x && x.image && x.prompt !== undefined).slice(0, MAX_HISTORY);
+      }
+    } catch (e) {
+      store.del(LS_HIST);
+    }
+  }
+
+  function addHistory(item) {
+    state.history.unshift({ ...item });
+    state.history = state.history.slice(0, MAX_HISTORY);
+    const before = state.history.length;
+    let ok = persistHistory();
+    while (!ok && state.history.length > 1) {
+      state.history.pop();
+      ok = persistHistory();
+    }
+    if (!ok) {
+      // Último recurso: guardar solo la miniatura de la creación más reciente
+      state.history[0].image = state.history[0].thumb;
+      state.history[0].lowres = true;
+      ok = persistHistory();
+      if (ok) {
+        toast('El navegador casi no tiene espacio: se guardó una versión reducida en el archivo.', 'warn');
+      } else {
+        toast('No se pudo guardar en el archivo local. La imagen sigue visible en esta sesión.', 'error');
+      }
+    } else if (state.history.length < before) {
+      toast('Espacio local lleno: se eliminaron creaciones antiguas del archivo.', 'warn');
+    }
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const strip = $('historyStrip');
+    strip.innerHTML = '';
+    $('historyCount').textContent = state.history.length ? `(${state.history.length})` : '';
+    if (!state.history.length) {
+      const p = document.createElement('p');
+      p.className = 'text-xs text-bone-500';
+      p.textContent = 'Tus creaciones aparecerán aquí y se guardan solo en este navegador.';
+      strip.appendChild(p);
+      return;
+    }
+    state.history.forEach((item) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'hist-item group relative shrink-0 h-20 rounded-lg overflow-hidden border border-lagoon-600 hover:border-verdi-500 transition';
+      wrap.dataset.id = item.id;
+
+      const view = document.createElement('button');
+      view.type = 'button';
+      view.className = 'block h-full';
+      view.title = item.prompt.slice(0, 160);
+      view.setAttribute('aria-label', 'Ver creación: ' + item.prompt.slice(0, 60));
+      const img = document.createElement('img');
+      img.src = item.thumb || item.image;
+      img.alt = '';
+      img.className = 'h-full w-auto object-cover';
+      view.appendChild(img);
+      view.addEventListener('click', () => showItem(item));
+
+      const remix = document.createElement('button');
+      remix.type = 'button';
+      remix.textContent = 'Remix';
+      remix.className = 'absolute bottom-1 right-1 rounded-md bg-lagoon-950/85 hover:bg-verdi-500 hover:text-lagoon-950 px-1.5 py-0.5 text-[10px] font-bold opacity-100 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 transition';
+      remix.addEventListener('click', (e) => { e.stopPropagation(); remixItem(item); });
+
+      wrap.appendChild(view);
+      wrap.appendChild(remix);
+      strip.appendChild(wrap);
+    });
+    highlightHistory();
+  }
+
+  function highlightHistory() {
+    document.querySelectorAll('.hist-item').forEach((el) => {
+      const on = state.current && el.dataset.id === state.current.id;
+      el.classList.toggle('ring-2', !!on);
+      el.classList.toggle('ring-verdi-500', !!on);
+    });
+  }
+
+  function clearHistory() {
+    if (!state.history.length) {
+      toast('El archivo ya está vacío.', 'info');
+      return;
+    }
+    if (!window.confirm('¿Borrar todo el archivo local? Esta acción no se puede deshacer.')) return;
+    state.history = [];
+    store.del(LS_HIST);
+    renderHistory();
+    toast('Archivo local borrado.', 'ok');
+  }
+
+  /* ---------- Remix y descarga ---------- */
+  function remixItem(item) {
+    if (!item) return;
+    $('prompt').value = item.prompt || '';
+    $('negative').value = item.negative || '';
+    const sel = $('model');
+    if ([...sel.options].some((o) => o.value === item.model)) sel.value = item.model;
+    setAspect(item.aspect && ASPECTS[item.aspect] ? item.aspect : aspectFromSize(item.width, item.height));
+    $('seed').value = item.seed !== undefined ? item.seed : '';
+    $('unfiltered').checked = item.unfiltered !== false;
+    updateStyleCards();
+    toast('Parámetros cargados. Ajusta lo que quieras y pulsa Generar.', 'ok');
+    $('prompt').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('prompt').focus({ preventScroll: true });
+  }
+
+  async function downloadCurrent() {
+    const item = state.current;
+    if (!item) return;
+    try {
+      const img = await loadImg(item.image);
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth || item.width;
+      c.height = img.naturalHeight || item.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob((blob) => {
+        if (!blob) { toast('No se pudo crear el PNG.', 'error'); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `auravenice-${item.model}-${item.seed}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }, 'image/png');
+    } catch (err) {
+      toast(err.message || 'No se pudo descargar la imagen.', 'error');
+    }
+  }
+
+  /* ---------- Eventos ---------- */
+  function bindEvents() {
+    $('keyBtn').addEventListener('click', openKeyDialog);
+    $('keyClose').addEventListener('click', closeKeyDialog);
+    $('keySave').addEventListener('click', saveKey);
+    $('keyRemove').addEventListener('click', removeKey);
+    $('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
+    $('keyToggle').addEventListener('click', () => {
+      const input = $('keyInput');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      $('keyToggle').textContent = show ? 'Ocultar' : 'Ver';
+    });
+
+    document.querySelectorAll('.style-card').forEach((btn) => {
+      btn.addEventListener('click', () => toggleStyle(btn.dataset.style));
+    });
+    document.querySelectorAll('.aspect-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setAspect(btn.dataset.aspect));
+    });
+
+    $('prompt').addEventListener('input', updateStyleCards);
+    $('clearPrompt').addEventListener('click', () => { $('prompt').value = ''; updateStyleCards(); $('prompt').focus(); });
+    $('clearNegative').addEventListener('click', () => { $('negative').value = ''; $('negative').focus(); });
+    $('randomSeed').addEventListener('click', () => { $('seed').value = randomSeed(); });
+
+    $('generateBtn').addEventListener('click', generate);
+    $('retryBtn').addEventListener('click', () => { restoreViewer(); generate(); });
+    $('remixBtn').addEventListener('click', () => remixItem(state.current));
+    $('downloadBtn').addEventListener('click', downloadCurrent);
+    $('clearHistory').addEventListener('click', clearHistory);
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        generate();
+      }
+    });
+  }
+
+  /* ---------- Inicio ---------- */
+  function init() {
+    renderStatus();
+    setAspect('1:1');
+    loadHistory();
+    renderHistory();
+    bindEvents();
+    updateStyleCards();
+    showPanel('empty');
+    refreshIcons();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+
+</script>
+</body>
+</html>
