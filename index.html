@@ -1,1 +1,2877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PLAZA DE LA DIGNIDAD TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@1/dist/mpegts.min.js"></script>
+<style>
+  :root {
+    --bg: #12002b;
+    --gold: #ffd700;
+    --gold-soft: #f5c542;
+    --glass: rgba(18, 0, 43, 0.72);
+    --glass-card: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.25);
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.72);
+    --red: #FF0000;
+    --blue: #2196F3;
+    --green: #00C853;
+    --yellow: #FFD600;
+  }
 
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Montserrat', sans-serif;
+    user-select: none;
+  }
+
+  /* Barra roja superior para errores JS */
+  #errbar {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    background: #d50000;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 14px;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  }
+  #errbar.show { display: block; }
+
+  /* Fondos animados: 1 FIESTA y 2 NEÓN */
+  #bg-stage {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .theme-blobs, .theme-neon {
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.6s ease;
+    pointer-events: none;
+  }
+
+  body[data-theme="1"] .theme-blobs { opacity: 1; }
+  body[data-theme="1"] .theme-neon  { opacity: 0; }
+  body[data-theme="2"] .theme-blobs { opacity: 0; }
+  body[data-theme="2"] .theme-neon  { opacity: 1; }
+
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(75px);
+    opacity: 0.65;
+    animation: floatBlob 18s ease-in-out infinite alternate;
+  }
+  .blob.b1 { width: 45vw; height: 45vw; background: #ff2e93; top: -10%; left: -8%; animation-delay: 0s; }
+  .blob.b2 { width: 42vw; height: 42vw; background: #00e5ff; bottom: -12%; right: -6%; animation-delay: -4s; }
+  .blob.b3 { width: 34vw; height: 34vw; background: #ffd600; top: 25%; left: 35%; animation-delay: -8s; }
+  .blob.b4 { width: 40vw; height: 40vw; background: #9d00ff; bottom: 10%; left: 8%; animation-delay: -11s; }
+  .blob.b5 { width: 36vw; height: 36vw; background: #ff6d00; top: 8%; right: 12%; animation-delay: -14s; }
+
+  @keyframes floatBlob {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(4vw, -3vh) scale(1.12); }
+    100% { transform: translate(-3vw, 4vh) scale(0.94); }
+  }
+
+  .theme-neon::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 180vmax;
+    height: 180vmax;
+    transform: translate(-50%, -50%);
+    background: conic-gradient(
+      from 0deg,
+      #ff0080,
+      #00e5ff,
+      #00ff66,
+      #ffee00,
+      #ff2200,
+      #ff0080
+    );
+    filter: blur(60px);
+    opacity: 0.48;
+    animation: spinNeon 14s linear infinite;
+  }
+
+  @keyframes spinNeon {
+    from { transform: translate(-50%, -50%) rotate(0deg); }
+    to   { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+
+  /* Reproductor fullscreen */
+  #v {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+    z-index: 1;
+  }
+
+  /* Splash inicial */
+  #splash {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    background: radial-gradient(circle at center, rgba(18, 0, 43, 0.35), rgba(18, 0, 43, 0.85));
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+  #splash.hide {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .splash-logo {
+    width: 78px;
+    height: 78px;
+    margin-bottom: 18px;
+    filter: drop-shadow(0 0 18px rgba(255, 215, 0, 0.45));
+  }
+  .splash-title {
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 800;
+    font-size: clamp(24px, 5vw, 54px);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+  }
+  .splash-sub {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(18px, 3vw, 32px);
+    color: var(--gold);
+    margin-top: 8px;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
+  }
+  .splash-hint {
+    margin-top: 24px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(10px);
+    font-size: clamp(12px, 1.6vw, 15px);
+    font-weight: 600;
+    color: #fff;
+  }
+
+  /* Controles superiores */
+  #top {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    left: 16px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #top.idle {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  #top > * { pointer-events: auto; }
+
+  .top-btn {
+    background: rgba(18, 0, 43, 0.72);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(12px);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+  .top-btn:hover, .top-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: var(--gold);
+    outline: none;
+    transform: translateY(-1px);
+  }
+
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(18, 0, 43, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(12px);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+  }
+  .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--red);
+    animation: pulseLive 1.4s ease-in-out infinite;
+  }
+  @keyframes pulseLive {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+  }
+
+  /* OSD inferior derecho */
+  #osd {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 15;
+    background: rgba(18, 0, 43, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(14px);
+    border-radius: 16px;
+    padding: 12px 18px;
+    min-width: 220px;
+    max-width: min(420px, 88vw);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+  }
+  #osd.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  #osd-ch {
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #osd-st {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Spinner */
+  #spin {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 16;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 4px solid rgba(255, 255, 255, 0.2);
+    border-top-color: var(--gold);
+    animation: rot 0.85s linear infinite;
+    display: none;
+    pointer-events: none;
+  }
+  #spin.show { display: block; }
+  @keyframes rot { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(16px);
+    z-index: 90;
+    background: rgba(18, 0, 43, 0.92);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(12px);
+    border-radius: 999px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    max-width: 90vw;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Menú lateral de vidrio */
+  #menu {
+    position: fixed;
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: min(430px, calc(100vw - 24px));
+    z-index: 40;
+    background: var(--glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    border-radius: 20px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateX(calc(-100% - 24px));
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #menu.open {
+    transform: translateX(0);
+  }
+
+  .m-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    flex-shrink: 0;
+  }
+  .m-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .m-brand svg {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .m-title {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .m-close:hover, .m-close:focus-visible {
+    background: var(--red);
+    border-color: #fff;
+    outline: none;
+  }
+
+  .m-search-wrap {
+    padding: 10px 14px 6px;
+    flex-shrink: 0;
+  }
+  #search {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 12px;
+    padding: 9px 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  #search::placeholder { color: rgba(255, 255, 255, 0.55); }
+  #search:focus { outline: 2px solid var(--gold); border-color: transparent; }
+
+  .m-auto-row {
+    padding: 4px 16px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .m-auto-row input {
+    accent-color: var(--gold);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+  .m-auto-row label { cursor: pointer; }
+
+  /* Pestañas + Barra roja obligatoria debajo */
+  #tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 14px 10px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #FF0000 transparent;
+  }
+  #tabs::-webkit-scrollbar {
+    height: 9px;
+    display: block;
+  }
+  #tabs::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 9px;
+  }
+  #tabs::-webkit-scrollbar-thumb {
+    background: #FF0000;
+    border-radius: 9px;
+  }
+  #tabs::-webkit-scrollbar-thumb:hover {
+    background: #ff3333;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    min-width: 126px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #12002b;
+    border-color: #fff;
+    box-shadow: 0 4px 14px rgba(255, 215, 0, 0.35);
+  }
+  .tab-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  /* Cuerpo desplazable del menú */
+  #m-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 14px 18px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  }
+  #m-body::-webkit-scrollbar { width: 6px; }
+  #m-body::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 6px;
+  }
+
+  /* Panel de carga siempre visible en MI LISTA */
+  #upload-panel {
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .inp {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 10px;
+    padding: 8px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .inp::placeholder { color: rgba(255, 255, 255, 0.58); }
+  .inp:focus { outline: 2px solid var(--gold); border-color: transparent; }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .btn {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+  }
+  .btn:hover, .btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+    opacity: 0.95;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #12002b; border-color: #fff; }
+  .btn-blue { background: #2196F3; border-color: rgba(255,255,255,0.4); }
+  .btn-green { background: #00C853; border-color: rgba(255,255,255,0.4); color: #081c0c; }
+  .btn-red { background: #FF0000; border-color: rgba(255,255,255,0.4); }
+  .btn-dark { background: rgba(0, 0, 0, 0.45); }
+
+  /* Teclado en pantalla */
+  #osk {
+    display: none;
+    background: rgba(12, 0, 30, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 12px;
+    padding: 8px;
+    gap: 5px;
+    flex-direction: column;
+  }
+  #osk.show { display: flex; }
+  .osk-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: center;
+  }
+  .osk-key {
+    min-width: 28px;
+    height: 30px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .osk-key:hover, .osk-key:focus-visible {
+    background: var(--gold);
+    color: #12002b;
+    outline: none;
+  }
+  .osk-key.wide { padding: 0 10px; font-size: 11px; }
+  .osk-key.act-ok { background: var(--green); color: #071d0c; }
+  .osk-key.act-del { background: #d50000; }
+
+  .txt-row {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+  }
+  #txt {
+    flex: 1;
+    resize: vertical;
+    min-height: 44px;
+  }
+
+  .panel-status {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold);
+    min-height: 16px;
+  }
+  .panel-status.err { color: #ff6e6e; }
+
+  .panel-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Barra de orden y tarjetas de Mis Listas */
+  .sort-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .slot-card {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .slot-card.free {
+    background: rgba(255, 255, 255, 0.03);
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .slot-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .slot-card.free .slot-main { cursor: default; }
+  .slot-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #12002b;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .slot-card.free .slot-num {
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .slot-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .slot-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    word-break: break-word;
+  }
+  .slot-card.free .slot-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  .slot-sub {
+    margin-top: 3px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .slot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .slot-actions .btn { flex: 1; min-width: 90px; }
+
+  .edit-box {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(33, 150, 243, 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .edit-box label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Barra superior de lista abierta */
+  .open-bar {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .open-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .rename-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* Canales */
+  .ch-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 7px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transition: all 0.18s ease;
+  }
+  .ch-row.active {
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.34), rgba(255, 46, 147, 0.38));
+    border-color: var(--gold);
+    box-shadow: 0 4px 16px rgba(255, 215, 0, 0.2);
+  }
+  .ch-play {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: none;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ch-play span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ch-play:focus-visible { outline: 2px solid var(--gold); border-radius: 6px; }
+
+  .star-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .star-btn.fav { color: rgba(255, 214, 0, 0.45); }
+  .star-btn.fav.on { color: #FFD600; background: rgba(255, 214, 0, 0.2); border-color: #FFD600; }
+  .star-btn.del { color: #FF0000; }
+  .star-btn.del:hover, .star-btn.del:focus-visible {
+    background: rgba(255, 0, 0, 0.25);
+    border-color: #FF0000;
+    outline: none;
+  }
+  .star-btn.fav:focus-visible { outline: 2px solid var(--gold); }
+
+  .empty-msg {
+    text-align: center;
+    padding: 24px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .western-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .western-head span {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  @media (max-width: 600px) {
+    #top { top: 10px; right: 10px; left: 10px; gap: 5px; }
+    .top-btn, .live-pill { padding: 6px 10px; font-size: 11.5px; }
+    #menu { top: 8px; bottom: 8px; left: 8px; width: calc(100vw - 16px); border-radius: 16px; }
+    #osd { right: 10px; bottom: 10px; padding: 9px 14px; }
+  }
+</style>
+</head>
+<body data-theme="1">
+
+  <!-- Barra roja de error JS -->
+  <div id="errbar" role="alert"></div>
+
+  <!-- Fondos animados (1 FIESTA / 2 NEÓN) -->
+  <div id="bg-stage">
+    <div class="theme-blobs">
+      <div class="blob b1"></div>
+      <div class="blob b2"></div>
+      <div class="blob b3"></div>
+      <div class="blob b4"></div>
+      <div class="blob b5"></div>
+    </div>
+    <div class="theme-neon"></div>
+  </div>
+
+  <!-- Reproductor -->
+  <video id="v" autoplay playsinline></video>
+
+  <!-- Splash inicial -->
+  <div id="splash">
+    <svg class="splash-logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="6" y="16" width="52" height="36" rx="8" stroke="#FFD700" stroke-width="4" fill="rgba(255,215,0,0.12)"/>
+      <path d="M22 6L32 16L42 6" stroke="#FFD700" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="27,26 42,34 27,42" fill="#FFD700"/>
+      <line x1="20" y1="57" x2="44" y2="57" stroke="#FFD700" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <div class="splash-title">PLAZA DE LA DIGNIDAD TV</div>
+    <div class="splash-sub">La historia es nuestra</div>
+    <div class="splash-hint">Pulsa OK para abrir el menú · AMARILLO cambia el diseño</div>
+  </div>
+
+  <!-- Controles superiores -->
+  <div id="top">
+    <button class="top-btn" id="btn-prev" title="Canal anterior">◀</button>
+    <button class="top-btn" id="btn-next" title="Canal siguiente">▶</button>
+    <button class="top-btn" id="btn-theme" title="Cambiar diseño (AMARILLO / T)">DISEÑO</button>
+    <button class="top-btn" id="btn-fs" title="Pantalla completa">⛶</button>
+    <button class="top-btn" id="btn-menu" title="Abrir menú (OK)">☰ MENÚ</button>
+    <div class="live-pill"><span class="live-dot"></span>EN VIVO <span id="clock">00:00</span></div>
+  </div>
+
+  <!-- OSD inferior derecho -->
+  <div id="osd">
+    <div id="osd-ch">Canal 1 • —</div>
+    <div id="osd-st">Sintonizando</div>
+  </div>
+
+  <!-- Spinner -->
+  <div id="spin" aria-label="Cargando"></div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- Menú lateral de vidrio -->
+  <aside id="menu" aria-label="Menú de canales">
+    <div class="m-head">
+      <div class="m-brand">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="6" y="16" width="52" height="36" rx="8" stroke="#FFD700" stroke-width="4.5" fill="rgba(255,215,0,0.16)"/>
+          <path d="M22 6L32 16L42 6" stroke="#FFD700" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <polygon points="27,26 42,34 27,42" fill="#FFD700"/>
+        </svg>
+        <div class="m-title">PLAZA DE LA DIGNIDAD TV</div>
+      </div>
+      <button class="m-close" id="btn-close-menu" title="Cerrar (BACK / ESC)">✕</button>
+    </div>
+
+    <div class="m-search-wrap">
+      <input type="search" id="search" placeholder="Buscar canal…">
+    </div>
+
+    <div class="m-auto-row">
+      <input type="checkbox" id="chk-auto">
+      <label for="chk-auto">Iniciar con el último canal sintonizado</label>
+    </div>
+
+    <!-- Pestañas con barra roja horizontal obligatoria -->
+    <div id="tabs" role="tablist">
+      <button class="tab-btn" data-tab="fav" role="tab">★ FAVORITOS</button>
+      <button class="tab-btn active" data-tab="western" role="tab">WESTERN</button>
+      <button class="tab-btn" data-tab="milista" role="tab">MI LISTA</button>
+    </div>
+
+    <div id="m-body">
+      <!-- Panel de carga SIEMPRE VISIBLE en MI LISTA -->
+      <div id="upload-panel" style="display:none;">
+        <input id="nom" class="inp" type="text" maxlength="40" placeholder="Nombre de la lista (obligatorio)">
+        <input id="url" class="inp" type="url" placeholder="Pega aquí tu URL o tu lista... URL, raw GitHub o servidor:puerto">
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-load-url">CARGAR URL</button>
+          <button class="btn" id="btn-osk">⌨ Teclado</button>
+          <button class="btn" id="btn-file">Subir archivos</button>
+          <button class="btn btn-green" id="btn-upd-all">⟳ ACTUALIZAR</button>
+        </div>
+        <input type="file" id="fileIn" multiple accept=".m3u,.m3u8,.txt,*/*" style="display:none;">
+
+        <!-- Teclado en pantalla -->
+        <div id="osk" aria-label="Teclado en pantalla"></div>
+
+        <div class="txt-row">
+          <textarea id="txt" class="inp" rows="2" placeholder="…o pega aquí el contenido de la lista"></textarea>
+          <button class="btn btn-blue" id="btn-load-txt">Cargar texto</button>
+        </div>
+
+        <div class="panel-status" id="load-status"></div>
+
+        <div class="panel-meta">
+          <span id="lists-count">Listas cargadas: 0 / 5</span>
+          <button class="btn btn-primary" id="btn-restore-west" style="display:none;">Restaurar WESTERN</button>
+        </div>
+      </div>
+
+      <!-- Contenedor dinámico de listas / canales -->
+      <div id="list-content"></div>
+    </div>
+  </aside>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. MANEJO GLOBAL DE ERRORES JS
+  ========================================================= */
+  const errBar = document.getElementById('errbar');
+  function showJsErr(msg) {
+    errBar.textContent = 'Error JS: ' + msg;
+    errBar.classList.add('show');
+  }
+  window.addEventListener('error', (e) => showJsErr(e.message || 'Error inesperado'));
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason || 'Promesa rechazada');
+    showJsErr(reason);
+  });
+
+  /* =========================================================
+     2. CONSTANTES, CLAVES STORAGE Y LISTA WESTERN FIJA
+  ========================================================= */
+  const K_LISTS = 'pz_lists';
+  const K_FAV   = 'pz_fav';
+  const K_WDEL  = 'pz_wdel';
+  const K_WGONE = 'pz_wgone';
+  const K_SORT  = 'pz_sort';
+  const K_TH    = 'pz_th';
+  const K_LAST  = 'pz_last';
+  const K_AUTO  = 'pz_auto';
+  const K_WK    = 'pz_wk';
+  const MAX_LISTS = 5;
+
+  const WESTERN_BASE = [
+    { name: 'Grjngo Plex(es)', url: 'https://amogo-networx-grjngopelculasdeloeste-1-es.rakuten.wurl.tv/playlist.m3u8' },
+    { name: 'Grjngo HD spain', url: 'https://b6c7c7d1020a4588982ca7c2625f85d1.mediatailor.us-east-1.amazonaws.com/v1/master/0fb304b2320b25f067414d481a779b77db81760d/RakutenTV-eu_GrjngoWesterny/playlist.m3u8' },
+    { name: 'Grjngo', url: 'https://amogonetworx-grjngo-3-dk.samsung.wurl.tv/playlist.m3u8' },
+    { name: 'Grjngo spain', url: 'https://jmp2.uk/stvp-FR900003DP' },
+    { name: 'Zylo cine Western', url: 'https://amg00711-zylo-amg00711c9-rakuten-es-5783.playouts.now.amagi.tv/playlist/amg00711-zylofast-cinewesternes-rakutenes/playlist.m3u8' },
+    { name: 'West', url: 'https://jmp2.uk/plu-65cca3e2ec452d0008af3a65.m3u8' }
+  ];
+
+  /* =========================================================
+     3. UTILIDADES Y PERSISTENCIA
+  ========================================================= */
+  const $ = (id) => document.getElementById(id);
+
+  function lsGet(k, fallback) {
+    try {
+      const raw = localStorage.getItem(k);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function lsSet(k, val) {
+    try { localStorage.setItem(k, JSON.stringify(val)); } catch {}
+  }
+
+  function todayDMY(ts) {
+    const d = ts ? new Date(ts) : new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yy = d.getFullYear();
+    return `${dd}/${mm}/${yy}`;
+  }
+
+  function cleanUrl(u) {
+    return String(u || '').replace(/^\uFEFF/, '').trim().replace(/\.+$/, '');
+  }
+
+  function escHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function uid() {
+    return 'l_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* =========================================================
+     4. ESTADO DE LA APLICACIÓN
+  ========================================================= */
+  let state = {
+    lists: [],
+    favs: [],
+    wdel: [],
+    wgone: false,
+    sort: 'date',       // 'name' | 'date'
+    theme: '1',         // '1' | '2'
+    autoStart: true,
+    wk: {},
+    tab: 'western',     // 'fav' | 'western' | 'milista'
+    openListId: null,   // id de la lista abierta dentro de MI LISTA
+    editListId: null,   // id de la lista con caja de edición abierta
+    renamingOpen: false,// si está visible el input de renombrar en lista abierta
+    search: '',
+    menuOpen: false,
+    // Reproducción
+    playSource: null,   // { type: 'fav'|'western'|'custom', listId: string|null, channels: [], index: number }
+    currentCh: null,
+    hls: null,
+    tsPlayer: null,
+    rec: 0,
+    recTimer: null,
+    zapTimer: null,
+    pendingZap: null,
+    stallCycles: 0,
+    lastTime: -1,
+    audioZeroCycles: 0,
+    audioRecDone: false,
+    numBuffer: '',
+    numTimer: null,
+    lastFocusInput: 'url',
+    oskUpper: false,
+    delListClickTs: 0,
+    delChKeyMap: {}     // para doble pulsación en tecla ROJO / Supr
+  };
+
+  function loadStorageState() {
+    let lists = lsGet(K_LISTS, []);
+    if (!Array.isArray(lists)) lists = [];
+    let changed = false;
+    lists = lists.slice(0, MAX_LISTS).map((l) => {
+      const dateStr = l.date || todayDMY(l.ts);
+      let name = (l.name || '').trim();
+      if (!name) {
+        name = 'Lista sin nombre - ' + dateStr;
+        changed = true;
+      }
+      return {
+        id: l.id || uid(),
+        name,
+        url: l.url || '',
+        date: dateStr,
+        ts: l.ts || Date.now(),
+        ch: Array.isArray(l.ch) ? l.ch : []
+      };
+    });
+    if (changed) lsSet(K_LISTS, lists);
+    state.lists = lists;
+
+    const favs = lsGet(K_FAV, []);
+    state.favs = Array.isArray(favs) ? favs : [];
+
+    const wdel = lsGet(K_WDEL, []);
+    state.wdel = Array.isArray(wdel) ? wdel : [];
+
+    state.wgone = localStorage.getItem(K_WGONE) === '1';
+    state.sort = localStorage.getItem(K_SORT) === 'name' ? 'name' : 'date';
+    state.theme = localStorage.getItem(K_TH) === '2' ? '2' : '1';
+    const rawAuto = localStorage.getItem(K_AUTO);
+    state.autoStart = rawAuto === null ? true : rawAuto === '1';
+    const wk = lsGet(K_WK, {});
+    state.wk = wk && typeof wk === 'object' ? wk : {};
+  }
+
+  function saveLists() { lsSet(K_LISTS, state.lists); }
+  function saveFavs()  { lsSet(K_FAV, state.favs); }
+  function saveWdel()  { lsSet(K_WDEL, state.wdel); }
+  function saveWk(url, engine) {
+    if (!url || !engine) return;
+    state.wk[url] = engine;
+    const keys = Object.keys(state.wk);
+    if (keys.length > 300) {
+      for (let i = 0; i < keys.length - 300; i++) delete state.wk[keys[i]];
+    }
+    lsSet(K_WK, state.wk);
+  }
+
+  /* =========================================================
+     5. UI: TOAST, OSD, SPINNER, RELOJ, TEMA, TOPBAR IDLE
+  ========================================================= */
+  let toastTimer = null;
+  function toast(msg, ms = 3200) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  let osdTimer = null;
+  function showOsd(title, status, keep = false) {
+    $('osd-ch').textContent = title;
+    $('osd-st').textContent = status;
+    $('osd').classList.add('show');
+    clearTimeout(osdTimer);
+    if (!keep) {
+      osdTimer = setTimeout(() => $('osd').classList.remove('show'), 4500);
+    }
+  }
+
+  function setSpin(on) {
+    $('spin').classList.toggle('show', !!on);
+  }
+
+  function setTheme(t) {
+    state.theme = t === '2' ? '2' : '1';
+    document.body.setAttribute('data-theme', state.theme);
+    try { localStorage.setItem(K_TH, state.theme); } catch {}
+    $('btn-theme').textContent = state.theme === '1' ? 'DISEÑO: FIESTA' : 'DISEÑO: NEÓN';
+  }
+  function toggleTheme() {
+    setTheme(state.theme === '1' ? '2' : '1');
+    toast(state.theme === '1' ? 'Diseño 1: FIESTA' : 'Diseño 2: NEÓN');
+  }
+
+  function updateClock() {
+    const d = new Date();
+    $('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  let idleTimer = null;
+  function wakeTopBar() {
+    $('top').classList.remove('idle');
+    clearTimeout(idleTimer);
+    if (!state.menuOpen && state.currentCh) {
+      idleTimer = setTimeout(() => $('top').classList.add('idle'), 4500);
+    }
+  }
+
+  /* =========================================================
+     6. VALIDACIÓN DE NOMBRE, FUENTES, DESCARGA Y PARSER M3U
+  ========================================================= */
+  function nameErr(rawName, excludeId = null) {
+    const n = String(rawName || '').trim();
+    if (!n) return 'Debes ponerle un nombre a la lista';
+    const low = n.toLowerCase();
+    const dup = state.lists.some((l) => l.id !== excludeId && (l.name || '').trim().toLowerCase() === low);
+    if (dup) return 'Ya existe una lista con ese nombre. Elige otro nombre.';
+    return '';
+  }
+
+  function srcOf(rawUrl) {
+    let u = cleanUrl(rawUrl);
+    if (!u) return { ok: false, err: 'Escribe un enlace' };
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(u)) {
+      if (/^[^/\s]+:\d{2,5}(\/.*)?$/.test(u)) {
+        u = 'http://' + u;
+      } else {
+        return { ok: false, err: 'Fuente no permitida. Usa GitHub, Gist, RAW o un servidor Astra (host:puerto)' };
+      }
+    }
+    let parsed;
+    try {
+      parsed = new URL(u);
+    } catch {
+      return { ok: false, err: 'Fuente no permitida. Usa GitHub, Gist, RAW o un servidor Astra (host:puerto)' };
+    }
+    const host = parsed.hostname.toLowerCase();
+    // GitHub blob -> raw.githubusercontent.com
+    if (host === 'github.com') {
+      const m = parsed.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+      if (m) {
+        u = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
+        return { ok: true, url: u };
+      }
+      const r = parsed.pathname.match(/^\/([^/]+)\/([^/]+)\/raw\/(.+)$/);
+      if (r) {
+        u = `https://raw.githubusercontent.com/${r[1]}/${r[2]}/${r[3]}`;
+        return { ok: true, url: u };
+      }
+      return { ok: false, err: 'Fuente no permitida. Usa GitHub, Gist, RAW o un servidor Astra (host:puerto)' };
+    }
+    if (host === 'raw.githubusercontent.com' || host === 'raw.github.com') {
+      return { ok: true, url: u };
+    }
+    if (host === 'gist.github.com') {
+      const parts = parsed.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        u = `https://gist.githubusercontent.com/${parts[0]}/${parts[1]}/raw`;
+        return { ok: true, url: u };
+      }
+      return { ok: false, err: 'Fuente no permitida. Usa GitHub, Gist, RAW o un servidor Astra (host:puerto)' };
+    }
+    if (host === 'gist.githubusercontent.com') {
+      return { ok: true, url: u };
+    }
+    // Servidor Astra (host:puerto)
+    if (parsed.port) {
+      return { ok: true, url: u };
+    }
+    return { ok: false, err: 'Fuente no permitida. Usa GitHub, Gist, RAW o un servidor Astra (host:puerto)' };
+  }
+
+  function parseM3U(rawText) {
+    const text = String(rawText || '').replace(/^\uFEFF/, '');
+    const lines = text.split(/\r?\n/);
+    const channels = [];
+    let pendingName = '';
+    let pendingLogo = '';
+    let pendingGroup = '';
+
+    const pushCh = (name, url, logo = '', group = '') => {
+      const cu = cleanUrl(url);
+      if (!cu || !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(cu)) return;
+      let cn = String(name || '').trim();
+      if (!cn) {
+        try {
+          const p = new URL(cu);
+          cn = p.pathname.split('/').filter(Boolean).pop() || p.hostname;
+        } catch {
+          cn = 'Canal ' + (channels.length + 1);
+        }
+      }
+      channels.push({ name: cn, url: cu, logo, group });
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+
+      if (line.startsWith('#EXTINF')) {
+        const tvgName = (line.match(/tvg-name="([^"]*)"/i) || [])[1] || '';
+        const logo    = (line.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
+        const grp     = (line.match(/group-title="([^"]*)"/i) || [])[1] || '';
+        const commaIdx = line.lastIndexOf(',');
+        const titlePart = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : '';
+        pendingName = titlePart || tvgName.trim();
+        pendingLogo = logo.trim();
+        if (grp) pendingGroup = grp.trim();
+        continue;
+      }
+
+      if (line.startsWith('#EXTGRP:')) {
+        pendingGroup = line.slice(8).trim();
+        continue;
+      }
+
+      if (line.startsWith('#')) continue;
+
+      // Formato "Nombre, URL"
+      const pairMatch = line.match(/^([^,]+),\s*(https?:\/\/\S+|rtmp:\/\/\S+|rtsp:\/\/\S+|udp:\/\/\S+|rtp:\/\/\S+|srt:\/\/\S+)$/i);
+      if (pairMatch && !/^[a-zA-Z]+:\/\//.test(pairMatch[1].trim())) {
+        pushCh(pairMatch[1].trim(), pairMatch[2].trim(), pendingLogo, pendingGroup);
+        pendingName = ''; pendingLogo = '';
+        continue;
+      }
+
+      // URL suelta (con o sin #EXTINF previo)
+      if (/^(https?|udp|rtp|rtmp|rtsp|srt):\/\/\S+/i.test(line)) {
+        const urlOnly = line.split(/\s+/)[0];
+        pushCh(pendingName, urlOnly, pendingLogo, pendingGroup);
+        pendingName = ''; pendingLogo = '';
+        continue;
+      }
+    }
+
+    // Fallback: buscar .m3u8 dentro del texto
+    if (channels.length === 0) {
+      const found = text.match(/https?:\/\/[^\s"'<>()]+?\.m3u8(?:[^\s"'<>()]*)?/gi) || [];
+      const seen = new Set();
+      found.forEach((u, idx) => {
+        const cu = cleanUrl(u);
+        if (!seen.has(cu)) {
+          seen.add(cu);
+          pushCh('Canal ' + (idx + 1), cu);
+        }
+      });
+    }
+
+    return channels;
+  }
+
+  async function fetchWithTimeout(targetUrl, ms = 9000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await fetch(targetUrl, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const txt = await res.text();
+      if (!txt || txt.trim().length < 8) throw new Error('Respuesta vacía');
+      // Descartar páginas HTML de error comunes en proxies
+      const low = txt.trim().slice(0, 200).toLowerCase();
+      if (low.startsWith('<!doctype html') || low.startsWith('<html')) {
+        if (!/\.m3u8/i.test(txt)) throw new Error('Contenido HTML no válido');
+      }
+      return txt;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function getList(targetUrl, listNameForDirect = '') {
+    const u = cleanUrl(targetUrl);
+    const directCandidates = [u];
+    if (u.startsWith('http://')) {
+      directCandidates.push('https://' + u.slice(7));
+    }
+
+    const proxies = [
+      (x) => 'https://corsproxy.io/?' + encodeURIComponent(x),
+      (x) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(x),
+      (x) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(x),
+      (x) => 'https://cors.lol/?url=' + encodeURIComponent(x),
+      (x) => 'https://thingproxy.freeboard.io/fetch/' + x,
+      (x) => 'https://r.jina.ai/' + x
+    ];
+
+    const attempts = [
+      ...directCandidates.map((du) => fetchWithTimeout(du, 9000)),
+      ...proxies.map((fn) => new Promise((resolve, reject) => {
+        setTimeout(() => {
+          fetchWithTimeout(fn(u), 9000).then(resolve, reject);
+        }, 700);
+      }))
+    ];
+
+    const text = await Promise.any(attempts);
+    const isMediaPlaylist = /#EXT-X-TARGETDURATION|#EXT-X-STREAM-INF|#EXTINF:\d+(?:\.\d+)?,/i.test(text);
+    const isDirectM3u8Url = /\.m3u8(\?|$)/i.test(u);
+
+    if (isDirectM3u8Url && isMediaPlaylist) {
+      return [{ name: listNameForDirect || 'Stream Directo', url: u, logo: '', group: '' }];
+    }
+
+    let parsed = parseM3U(text);
+    if (parsed.length === 0 && isDirectM3u8Url) {
+      parsed = [{ name: listNameForDirect || 'Stream Directo', url: u, logo: '', group: '' }];
+    }
+    return parsed;
+  }
+
+  function withAntiCache(u) {
+    const sep = u.includes('?') ? '&' : '?';
+    return u + sep + 't=' + Date.now();
+  }
+
+  /* =========================================================
+     7. GESTIÓN DE LISTAS (WESTERN, FAVORITOS, MIS LISTAS)
+  ========================================================= */
+  function getWesternChannels() {
+    if (state.wgone) return [];
+    const delSet = new Set(state.wdel);
+    return WESTERN_BASE
+      .filter((c) => !delSet.has(c.url))
+      .map((c) => ({ ...c, listId: 'western', listName: 'WESTERN' }));
+  }
+
+  function isFav(ch) {
+    return state.favs.some((f) => f.url === ch.url && f.listId === ch.listId);
+  }
+
+  function toggleFav(ch) {
+    const idx = state.favs.findIndex((f) => f.url === ch.url && f.listId === ch.listId);
+    if (idx >= 0) {
+      state.favs.splice(idx, 1);
+      toast('Quitado de Favoritos');
+    } else {
+      state.favs.push({
+        name: ch.name,
+        url: ch.url,
+        listId: ch.listId || 'custom',
+        listName: ch.listName || ''
+      });
+      toast('Agregado a ★ Favoritos');
+    }
+    saveFavs();
+    renderContent();
+  }
+
+  function deleteChannel(ch) {
+    // Quitar de favoritos siempre
+    state.favs = state.favs.filter((f) => !(f.url === ch.url && f.listId === ch.listId));
+    saveFavs();
+
+    if (ch.listId === 'western') {
+      if (!state.wdel.includes(ch.url)) state.wdel.push(ch.url);
+      saveWdel();
+      toast('Canal eliminado de WESTERN');
+    } else {
+      const list = state.lists.find((l) => l.id === ch.listId);
+      if (list) {
+        list.ch = list.ch.filter((c) => c.url !== ch.url);
+        saveLists();
+        toast('Canal eliminado de «' + list.name + '»');
+      }
+    }
+
+    if (state.currentCh && state.currentCh.url === ch.url && state.currentCh.listId === ch.listId) {
+      stopPlayback();
+    }
+    renderContent();
+  }
+
+  function deleteWesternAll() {
+    if (!confirm('¿Seguro que quieres eliminar la lista «WESTERN»?')) return;
+    state.wgone = true;
+    localStorage.setItem(K_WGONE, '1');
+    state.favs = state.favs.filter((f) => f.listId !== 'western');
+    saveFavs();
+    if (state.currentCh && state.currentCh.listId === 'western') stopPlayback();
+    toast('Lista WESTERN eliminada');
+    renderContent();
+  }
+
+  function restoreWestern() {
+    state.wgone = false;
+    state.wdel = [];
+    localStorage.setItem(K_WGONE, '0');
+    saveWdel();
+    toast('Lista WESTERN restaurada (6 canales)');
+    renderContent();
+  }
+
+  function addCustomList(name, url, channels) {
+    if (state.lists.length >= MAX_LISTS) {
+      toast('Límite máximo de 5 listas alcanzado. Elimina una para agregar otra');
+      return false;
+    }
+    const err = nameErr(name);
+    if (err) {
+      toast(err);
+      return false;
+    }
+    const now = Date.now();
+    const cleanCh = channels.map((c) => ({ name: c.name, url: c.url, logo: c.logo || '', group: c.group || '' }));
+    state.lists.push({
+      id: uid(),
+      name: name.trim(),
+      url: url || '',
+      date: todayDMY(now),
+      ts: now,
+      ch: cleanCh
+    });
+    saveLists();
+    return true;
+  }
+
+  function removeCustomList(listId, askConfirm = true) {
+    const list = state.lists.find((l) => l.id === listId);
+    if (!list) return;
+    if (askConfirm && !confirm(`¿Seguro que quieres eliminar la lista «${list.name}»?`)) return;
+
+    state.lists = state.lists.filter((l) => l.id !== listId);
+    saveLists();
+
+    // Limpiar favoritos pertenecientes a esta lista
+    state.favs = state.favs.filter((f) => f.listId !== listId);
+    saveFavs();
+
+    // Detener si estaba sonando un canal de esta lista
+    if (state.currentCh && state.currentCh.listId === listId) {
+      stopPlayback();
+    }
+
+    if (state.openListId === listId) state.openListId = null;
+    if (state.editListId === listId) state.editListId = null;
+
+    toast('Lista eliminada');
+    renderContent();
+  }
+
+  async function refreshSingleList(listId) {
+    const list = state.lists.find((l) => l.id === listId);
+    if (!list) return;
+    if (!list.url || !list.url.trim()) {
+      toast('Esta lista no tiene URL para actualizar. Usa Editar para agregar una URL.');
+      return;
+    }
+    toast('Actualizando «' + list.name + '»…');
+    try {
+      const ch = await getList(withAntiCache(list.url), list.name);
+      if (!ch || ch.length === 0) throw new Error('Sin canales');
+      list.ch = ch;
+      saveLists();
+      toast(`Lista «${list.name}» actualizada: ${ch.length} ${ch.length === 1 ? 'canal' : 'canales'}`);
+      renderContent();
+    } catch {
+      toast('No se pudo actualizar «' + list.name + '»');
+    }
+  }
+
+  async function refreshAllLists() {
+    const withUrl = state.lists.filter((l) => l.url && l.url.trim());
+    if (withUrl.length === 0) {
+      toast('No hay listas con URL para actualizar');
+      return;
+    }
+    setPanelStatus('Actualizando listas…', false);
+    toast('Cargando…');
+    let okCount = 0;
+    let failCount = 0;
+
+    await Promise.all(withUrl.map(async (list) => {
+      try {
+        const ch = await getList(withAntiCache(list.url), list.name);
+        if (ch && ch.length > 0) {
+          list.ch = ch;
+          okCount++;
+        } else {
+          failCount++;
+        }
+      } catch {
+        failCount++;
+      }
+    }));
+
+    saveLists();
+    setPanelStatus('', false);
+    toast(`Listas actualizadas: ${okCount} · sin respuesta: ${failCount}`);
+    renderContent();
+  }
+
+  /* =========================================================
+     8. CARGA DESDE URL, ARCHIVOS Y TEXTO + TECLADO EN PANTALLA
+  ========================================================= */
+  function setPanelStatus(msg, isErr = false) {
+    const el = $('load-status');
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+  }
+
+  async function handleLoadUrl() {
+    const nomEl = $('nom');
+    const urlEl = $('url');
+    const rawUrl = urlEl.value.trim();
+    const rawName = nomEl.value.trim();
+
+    if (!rawUrl) {
+      setPanelStatus('Escribe un enlace', true);
+      toast('Escribe un enlace');
+      urlEl.focus();
+      return;
+    }
+
+    const nErr = nameErr(rawName);
+    if (nErr) {
+      setPanelStatus(nErr, true);
+      toast(nErr);
+      nomEl.focus();
+      return;
+    }
+
+    if (state.lists.length >= MAX_LISTS) {
+      const lim = 'Límite máximo de 5 listas alcanzado. Elimina una para agregar otra';
+      setPanelStatus(lim, true);
+      toast(lim);
+      return;
+    }
+
+    const src = srcOf(rawUrl);
+    if (!src.ok) {
+      setPanelStatus(src.err, true);
+      toast(src.err);
+      urlEl.focus();
+      return;
+    }
+
+    setPanelStatus('Cargando… Descargando lista…', false);
+    toast('Cargando…');
+
+    try {
+      const channels = await getList(src.url, rawName);
+      if (!channels || channels.length === 0) {
+        setPanelStatus('No se encontraron canales en la lista', true);
+        toast('No se encontraron canales en la lista');
+        return;
+      }
+      if (addCustomList(rawName, src.url, channels)) {
+        nomEl.value = '';
+        urlEl.value = '';
+        setPanelStatus('', false);
+        toast(`Lista «${rawName}» cargada: ${channels.length} ${channels.length === 1 ? 'canal' : 'canales'}`);
+        renderContent();
+      }
+    } catch {
+      setPanelStatus('Error al descargar la lista. Verifica el enlace o proxy.', true);
+      toast('No se pudo descargar la lista');
+    }
+  }
+
+  async function handleFilesChosen(files) {
+    if (!files || !files.length) return;
+    const nomEl = $('nom');
+    const baseName = nomEl.value.trim();
+    const nErr = nameErr(baseName);
+    if (nErr && files.length === 1) {
+      setPanelStatus(nErr, true);
+      toast(nErr);
+      nomEl.focus();
+      return;
+    }
+    if (!baseName) {
+      setPanelStatus('Debes ponerle un nombre a la lista', true);
+      toast('Debes ponerle un nombre a la lista');
+      nomEl.focus();
+      return;
+    }
+
+    const freeSlots = MAX_LISTS - state.lists.length;
+    if (freeSlots <= 0) {
+      toast('Límite máximo de 5 listas alcanzado. Elimina una para agregar otra');
+      return;
+    }
+
+    let listFiles = Array.from(files);
+    if (listFiles.length > freeSlots) {
+      listFiles = listFiles.slice(0, freeSlots);
+      toast('Límite máximo de 5 listas alcanzado. Solo se cargaron ' + freeSlots);
+    }
+
+    let added = 0;
+    for (let i = 0; i < listFiles.length; i++) {
+      const f = listFiles[i];
+      const text = await f.text();
+      const ch = parseM3U(text);
+      if (ch.length === 0) continue;
+      const fileNoExt = f.name.replace(/\.[^.]+$/, '');
+      const listName = listFiles.length > 1
+        ? `${baseName} - ${fileNoExt}`.slice(0, 40)
+        : baseName.slice(0, 40);
+      if (!nameErr(listName)) {
+        if (addCustomList(listName, '', ch)) added++;
+      }
+    }
+
+    if (added > 0) {
+      nomEl.value = '';
+      setPanelStatus('', false);
+      toast(`Listas cargadas desde archivo: ${added}`);
+      renderContent();
+    } else {
+      toast('No se pudieron agregar canales de los archivos');
+    }
+    $('fileIn').value = '';
+  }
+
+  function handleLoadText() {
+    const nomEl = $('nom');
+    const txtEl = $('txt');
+    const rawName = nomEl.value.trim();
+    const rawTxt = txtEl.value.trim();
+
+    const nErr = nameErr(rawName);
+    if (nErr) {
+      setPanelStatus(nErr, true);
+      toast(nErr);
+      nomEl.focus();
+      return;
+    }
+    if (!rawTxt) {
+      setPanelStatus('Pega el contenido de la lista en el cuadro de texto', true);
+      toast('Pega el contenido de la lista');
+      txtEl.focus();
+      return;
+    }
+    if (state.lists.length >= MAX_LISTS) {
+      toast('Límite máximo de 5 listas alcanzado. Elimina una para agregar otra');
+      return;
+    }
+
+    const ch = parseM3U(rawTxt);
+    if (ch.length === 0) {
+      setPanelStatus('No se encontraron canales válidos en el texto', true);
+      toast('No se encontraron canales válidos');
+      return;
+    }
+    if (addCustomList(rawName, '', ch)) {
+      nomEl.value = '';
+      txtEl.value = '';
+      setPanelStatus('', false);
+      toast(`Lista «${rawName}» cargada: ${ch.length} ${ch.length === 1 ? 'canal' : 'canales'}`);
+      renderContent();
+    }
+  }
+
+  function buildOSK() {
+    const osk = $('osk');
+    osk.innerHTML = '';
+    const charRows = [
+      '1234567890'.split(''),
+      'qwertyuiop'.split(''),
+      'asdfghjkl.'.split(''),
+      'zxcvbnm-_/'.split(''),
+      ':?=&%@+#~'.split('')
+    ];
+    const shortcuts = ['https://', 'http://', '.m3u8', '.m3u', '.com'];
+
+    charRows.forEach((row) => {
+      const rEl = document.createElement('div');
+      rEl.className = 'osk-row';
+      row.forEach((ch) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'osk-key';
+        const disp = state.oskUpper && /[a-z]/.test(ch) ? ch.toUpperCase() : ch;
+        b.textContent = disp;
+        b.onclick = () => insertIntoActiveInput(disp);
+        rEl.appendChild(b);
+      });
+      osk.appendChild(rEl);
+    });
+
+    const scRow = document.createElement('div');
+    scRow.className = 'osk-row';
+    shortcuts.forEach((sc) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'osk-key wide';
+      b.textContent = sc;
+      b.onclick = () => insertIntoActiveInput(sc);
+      scRow.appendChild(b);
+    });
+    osk.appendChild(scRow);
+
+    const actRow = document.createElement('div');
+    actRow.className = 'osk-row';
+    [
+      { label: '⌫', cls: 'wide act-del', fn: () => backspaceActiveInput() },
+      { label: 'Limpiar', cls: 'wide', fn: () => { const el = $(state.lastFocusInput); if (el) { el.value = ''; el.focus(); } } },
+      { label: 'Aa', cls: 'wide', fn: () => { state.oskUpper = !state.oskUpper; buildOSK(); } },
+      { label: 'CARGAR ✔', cls: 'wide act-ok', fn: () => handleLoadUrl() }
+    ].forEach((a) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'osk-key ' + a.cls;
+      b.textContent = a.label;
+      b.onclick = a.fn;
+      actRow.appendChild(b);
+    });
+    osk.appendChild(actRow);
+  }
+
+  function insertIntoActiveInput(str) {
+    const el = $(state.lastFocusInput) || $('url');
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    el.value = el.value.slice(0, start) + str + el.value.slice(end);
+    const pos = start + str.length;
+    el.focus();
+    try { el.setSelectionRange(pos, pos); } catch {}
+  }
+
+  function backspaceActiveInput() {
+    const el = $(state.lastFocusInput) || $('url');
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    if (start !== end) {
+      el.value = el.value.slice(0, start) + el.value.slice(end);
+      el.focus();
+      try { el.setSelectionRange(start, start); } catch {}
+    } else if (start > 0) {
+      el.value = el.value.slice(0, start - 1) + el.value.slice(end);
+      el.focus();
+      try { el.setSelectionRange(start - 1, start - 1); } catch {}
+    }
+  }
+
+  /* =========================================================
+     9. RENDERIZADO DEL MENÚ
+  ========================================================= */
+  function setTab(tab) {
+    state.tab = tab;
+    if (tab !== 'milista') {
+      state.openListId = null;
+      state.editListId = null;
+    }
+    document.querySelectorAll('#tabs .tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    $('upload-panel').style.display = tab === 'milista' ? 'flex' : 'none';
+    renderContent();
+  }
+
+  function renderChannels(channels, listType, listId, parentEl) {
+    const q = state.search.trim().toLowerCase();
+    const indexed = channels.map((c, idx) => ({ ...c, _origIdx: idx, listId: c.listId || listId }));
+    const filtered = q ? indexed.filter((c) => c.name.toLowerCase().includes(q)) : indexed;
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-msg';
+      empty.textContent = q ? 'No hay canales que coincidan con la búsqueda' : 'No hay canales en esta lista';
+      parentEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((ch) => {
+      const isPlaying = state.currentCh && state.currentCh.url === ch.url && state.currentCh.listId === ch.listId;
+      const row = document.createElement('div');
+      row.className = 'ch-row' + (isPlaying ? ' active' : '');
+      row.dataset.chUrl = ch.url;
+      row.dataset.chList = ch.listId;
+
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'ch-play';
+      playBtn.innerHTML = `<span>▶ Canal ${ch._origIdx + 1} • ${escHtml(ch.name)}</span>`;
+      playBtn.onclick = () => {
+        tuneChannel(indexed, ch._origIdx, listType, listId);
+        closeMenu();
+      };
+
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'star-btn fav' + (isFav(ch) ? ' on' : '');
+      favBtn.textContent = '★';
+      favBtn.title = 'Favorito (VERDE / F)';
+      favBtn.onclick = (e) => { e.stopPropagation(); toggleFav(ch); };
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'star-btn del';
+      delBtn.textContent = '★';
+      delBtn.title = 'Eliminar canal (ROJO / Supr)';
+      delBtn.onclick = (e) => { e.stopPropagation(); deleteChannel(ch); };
+
+      row.append(playBtn, favBtn, delBtn);
+      parentEl.appendChild(row);
+    });
+  }
+
+  function renderContent() {
+    const content = $('list-content');
+    content.innerHTML = '';
+
+    // Actualizar contadores y botón Restaurar WESTERN en el panel siempre visible
+    $('lists-count').textContent = `Listas cargadas: ${state.lists.length} / ${MAX_LISTS}`;
+    $('btn-restore-west').style.display = state.wgone ? 'inline-flex' : 'none';
+
+    if (state.tab === 'fav') {
+      const favChs = state.favs.map((f) => ({ ...f }));
+      renderChannels(favChs, 'fav', 'fav', content);
+      return;
+    }
+
+    if (state.tab === 'western') {
+      if (state.wgone) {
+        const msg = document.createElement('div');
+        msg.className = 'empty-msg';
+        msg.innerHTML = 'La lista WESTERN fue eliminada.<br><br>';
+        const rBtn = document.createElement('button');
+        rBtn.className = 'btn btn-primary';
+        rBtn.textContent = 'Restaurar WESTERN';
+        rBtn.onclick = restoreWestern;
+        msg.appendChild(rBtn);
+        content.appendChild(msg);
+        return;
+      }
+      const wHead = document.createElement('div');
+      wHead.className = 'western-head';
+      wHead.innerHTML = `<span>WESTERN (${getWesternChannels().length} canales)</span>`;
+      const delW = document.createElement('button');
+      delW.className = 'btn btn-red';
+      delW.textContent = '🗑 Eliminar WESTERN';
+      delW.onclick = deleteWesternAll;
+      wHead.appendChild(delW);
+      content.appendChild(wHead);
+
+      renderChannels(getWesternChannels(), 'western', 'western', content);
+      return;
+    }
+
+    // Pestaña MI LISTA (el panel de carga siempre está arriba)
+    if (state.openListId) {
+      const list = state.lists.find((l) => l.id === state.openListId);
+      if (!list) {
+        state.openListId = null;
+      } else {
+        const bar = document.createElement('div');
+        bar.className = 'open-bar';
+
+        const r1 = document.createElement('div');
+        r1.className = 'open-bar-row';
+
+        const backBtn = document.createElement('button');
+        backBtn.className = 'btn';
+        backBtn.textContent = '← Volver a Mis Listas';
+        backBtn.onclick = () => {
+          state.openListId = null;
+          state.renamingOpen = false;
+          state.delListClickTs = 0;
+          renderContent();
+        };
+
+        const renBtn = document.createElement('button');
+        renBtn.className = 'btn btn-blue';
+        renBtn.textContent = '✎ Nombre';
+        renBtn.onclick = () => {
+          state.renamingOpen = !state.renamingOpen;
+          renderContent();
+          if (state.renamingOpen) {
+            const inp = $('open-rename-inp');
+            if (inp) inp.focus();
+          }
+        };
+
+        const delOpenBtn = document.createElement('button');
+        delOpenBtn.className = 'btn btn-red';
+        delOpenBtn.textContent = '🗑 Eliminar lista';
+        delOpenBtn.onclick = () => {
+          const now = Date.now();
+          if (now - state.delListClickTs <= 3000) {
+            state.delListClickTs = 0;
+            removeCustomList(list.id, false);
+          } else {
+            state.delListClickTs = now;
+            delOpenBtn.textContent = '🗑 Confirmar eliminar';
+            toast('Pulsa otra vez para eliminar la lista «' + list.name + '»');
+            setTimeout(() => {
+              if (state.delListClickTs && Date.now() - state.delListClickTs >= 3000) {
+                state.delListClickTs = 0;
+                if (delOpenBtn.isConnected) delOpenBtn.textContent = '🗑 Eliminar lista';
+              }
+            }, 3100);
+          }
+        };
+
+        r1.append(backBtn, renBtn, delOpenBtn);
+        bar.appendChild(r1);
+
+        if (state.renamingOpen) {
+          const r2 = document.createElement('div');
+          r2.className = 'rename-row';
+          const renInp = document.createElement('input');
+          renInp.id = 'open-rename-inp';
+          renInp.className = 'inp';
+          renInp.maxLength = 40;
+          renInp.value = list.name;
+          const saveRen = document.createElement('button');
+          saveRen.className = 'btn btn-green';
+          saveRen.textContent = 'Guardar';
+          saveRen.onclick = () => {
+            const err = nameErr(renInp.value, list.id);
+            if (err) { toast(err); renInp.focus(); return; }
+            list.name = renInp.value.trim();
+            saveLists();
+            state.renamingOpen = false;
+            toast('Lista actualizada: «' + list.name + '»');
+            renderContent();
+          };
+          r2.append(renInp, saveRen);
+          bar.appendChild(r2);
+        }
+
+        const titleInfo = document.createElement('div');
+        titleInfo.style.fontSize = '13px';
+        titleInfo.style.fontWeight = '800';
+        titleInfo.textContent = `${list.name} (${list.ch.length} ${list.ch.length === 1 ? 'canal' : 'canales'})`;
+        bar.appendChild(titleInfo);
+
+        content.appendChild(bar);
+        renderChannels(list.ch.map((c) => ({ ...c, listId: list.id, listName: list.name })), 'custom', list.id, content);
+        return;
+      }
+    }
+
+    // Vista de Mis Listas (5 espacios) + Botón de orden
+    const sortBar = document.createElement('div');
+    sortBar.className = 'sort-bar';
+    const sortBtn = document.createElement('button');
+    sortBtn.className = 'btn';
+    sortBtn.style.width = '100%';
+    sortBtn.textContent = state.sort === 'name'
+      ? '⇅ Orden: por nombre (A–Z)'
+      : '⇅ Orden: por fecha de ingreso';
+    sortBtn.onclick = () => {
+      state.sort = state.sort === 'name' ? 'date' : 'name';
+      localStorage.setItem(K_SORT, state.sort);
+      renderContent();
+    };
+    sortBar.appendChild(sortBtn);
+    content.appendChild(sortBar);
+
+    const sorted = [...state.lists].sort((a, b) => {
+      if (state.sort === 'name') {
+        return (a.name || '').localeCompare(b.name || '', 'es', { sensitivity: 'base' });
+      }
+      return (a.ts || 0) - (b.ts || 0);
+    });
+
+    for (let i = 0; i < MAX_LISTS; i++) {
+      const list = sorted[i];
+      const slotNum = i + 1;
+
+      if (!list) {
+        const freeCard = document.createElement('div');
+        freeCard.className = 'slot-card free';
+        freeCard.innerHTML = `
+          <div class="slot-main">
+            <div class="slot-num">${slotNum}</div>
+            <div class="slot-info">
+              <div class="slot-name">Espacio libre - Carga una lista con nombre para usarlo</div>
+            </div>
+          </div>
+        `;
+        content.appendChild(freeCard);
+        continue;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'slot-card';
+
+      const main = document.createElement('div');
+      main.className = 'slot-main';
+      const countTxt = list.ch.length === 1 ? '1 canal' : `${list.ch.length} canales`;
+      main.innerHTML = `
+        <div class="slot-num">${slotNum}</div>
+        <div class="slot-info">
+          <div class="slot-name">${escHtml(list.name)}</div>
+          <div class="slot-sub">Ingresada: ${escHtml(list.date)} · ${countTxt}</div>
+        </div>
+      `;
+      main.onclick = () => {
+        state.openListId = list.id;
+        state.renamingOpen = false;
+        state.delListClickTs = 0;
+        renderContent();
+      };
+      card.appendChild(main);
+
+      // 3 botones propios debajo de cada tarjeta de lista
+      const acts = document.createElement('div');
+      acts.className = 'slot-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-blue';
+      editBtn.textContent = '✎ Editar';
+      editBtn.onclick = () => {
+        state.editListId = state.editListId === list.id ? null : list.id;
+        renderContent();
+      };
+
+      const updBtn = document.createElement('button');
+      updBtn.className = 'btn btn-green';
+      updBtn.textContent = '⟳ Actualizar';
+      updBtn.onclick = () => refreshSingleList(list.id);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-red';
+      delBtn.textContent = '🗑 Eliminar';
+      delBtn.onclick = () => removeCustomList(list.id, true);
+
+      acts.append(editBtn, updBtn, delBtn);
+      card.appendChild(acts);
+
+      // Caja de edición debajo de esta lista
+      if (state.editListId === list.id) {
+        const box = document.createElement('div');
+        box.className = 'edit-box';
+
+        const lblN = document.createElement('label');
+        lblN.textContent = 'Nuevo nombre';
+        const inpN = document.createElement('input');
+        inpN.className = 'inp';
+        inpN.maxLength = 40;
+        inpN.placeholder = 'Nuevo nombre';
+        inpN.value = list.name;
+
+        const lblU = document.createElement('label');
+        lblU.textContent = 'Nueva URL (opcional)';
+        const inpU = document.createElement('input');
+        inpU.className = 'inp';
+        inpU.type = 'url';
+        inpU.placeholder = 'Nueva URL (opcional)';
+        inpU.value = list.url || '';
+
+        const btnRow = document.createElement('div');
+        btnRow.className = 'btn-row';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.className = 'btn btn-green';
+        saveBtn.textContent = 'Guardar cambios';
+        saveBtn.onclick = () => {
+          const err = nameErr(inpN.value, list.id);
+          if (err) {
+            toast(err);
+            inpN.focus();
+            return;
+          }
+          const newUrl = cleanUrl(inpU.value);
+          if (newUrl) {
+            const s = srcOf(newUrl);
+            if (!s.ok) {
+              toast(s.err);
+              inpU.focus();
+              return;
+            }
+            list.url = s.url;
+          } else {
+            list.url = '';
+          }
+          list.name = inpN.value.trim();
+          saveLists();
+          state.editListId = null;
+          toast(`Lista actualizada: «${list.name}»`);
+          renderContent();
+        };
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'btn btn-dark';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.onclick = () => {
+          state.editListId = null;
+          renderContent();
+        };
+
+        btnRow.append(saveBtn, cancelBtn);
+        box.append(lblN, inpN, lblU, inpU, btnRow);
+        card.appendChild(box);
+      }
+
+      content.appendChild(card);
+    }
+  }
+
+  /* =========================================================
+     10. MOTOR DE REPRODUCCIÓN ESTABLE
+  ========================================================= */
+  const video = $('v');
+
+  function engines(url) {
+    const u = String(url || '').trim();
+    const protoMatch = u.match(/^(udp|rtp|rtmp|rtsp|srt):\/\//i);
+    if (protoMatch) {
+      return { unsupported: protoMatch[1].toUpperCase(), list: [] };
+    }
+
+    let list;
+    if (/\.(mp4|webm|mkv|mov|mp3|aac|ogg)(\?|#|$)/i.test(u)) {
+      list = ['nat'];
+    } else if (/\.m3u8(\?|#|$)/i.test(u) || /hls/i.test(u)) {
+      list = ['hls', 'nat'];
+    } else {
+      list = ['ts', 'hls', 'nat'];
+    }
+
+    const remembered = state.wk[u];
+    if (remembered && list.includes(remembered)) {
+      list = [remembered, ...list.filter((e) => e !== remembered)];
+    }
+    return { unsupported: null, list };
+  }
+
+  function destroyPlayers() {
+    clearTimeout(state.recTimer);
+    if (state.hls) {
+      try { state.hls.destroy(); } catch {}
+      state.hls = null;
+    }
+    if (state.tsPlayer) {
+      try {
+        state.tsPlayer.pause();
+        state.tsPlayer.unload();
+        state.tsPlayer.detachMediaElement();
+        state.tsPlayer.destroy();
+      } catch {}
+      state.tsPlayer = null;
+    }
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  function stopPlayback() {
+    destroyPlayers();
+    state.currentCh = null;
+    setSpin(false);
+    $('splash').classList.remove('hide');
+    $('osd').classList.remove('show');
+    wakeTopBar();
+  }
+
+  function saveLast(ch, playSrc) {
+    if (!ch || !playSrc) return;
+    lsSet(K_LAST, {
+      listType: playSrc.type,
+      listId: playSrc.listId,
+      index: playSrc.index,
+      name: ch.name,
+      url: ch.url
+    });
+  }
+
+  function readLast() {
+    const last = lsGet(K_LAST, null);
+    if (!last || !last.url) return null;
+
+    if (last.listType === 'western') {
+      const chs = getWesternChannels();
+      const idx = chs.findIndex((c) => c.url === last.url);
+      if (idx >= 0) return { channels: chs, index: idx, type: 'western', listId: 'western' };
+    } else if (last.listType === 'fav') {
+      const chs = state.favs.map((f) => ({ ...f }));
+      const idx = chs.findIndex((c) => c.url === last.url);
+      if (idx >= 0) return { channels: chs, index: idx, type: 'fav', listId: 'fav' };
+    } else if (last.listType === 'custom' && last.listId) {
+      const list = state.lists.find((l) => l.id === last.listId);
+      if (list) {
+        const chs = list.ch.map((c) => ({ ...c, listId: list.id, listName: list.name }));
+        const idx = chs.findIndex((c) => c.url === last.url);
+        if (idx >= 0) return { channels: chs, index: idx, type: 'custom', listId: list.id };
+      }
+    }
+
+    // Buscar en cualquier lista activa si cambió de ubicación
+    const w = getWesternChannels();
+    let idx = w.findIndex((c) => c.url === last.url);
+    if (idx >= 0) return { channels: w, index: idx, type: 'western', listId: 'western' };
+    for (const l of state.lists) {
+      idx = l.ch.findIndex((c) => c.url === last.url);
+      if (idx >= 0) {
+        return {
+          channels: l.ch.map((c) => ({ ...c, listId: l.id, listName: l.name })),
+          index: idx,
+          type: 'custom',
+          listId: l.id
+        };
+      }
+    }
+    return null;
+  }
+
+  function tuneChannel(channels, index, listType, listId) {
+    if (!channels || !channels.length) return;
+    const safeIdx = ((index % channels.length) + channels.length) % channels.length;
+    const ch = channels[safeIdx];
+
+    state.playSource = { type: listType, listId, channels, index: safeIdx };
+    state.currentCh = ch;
+    state.rec = 0;
+    state.stallCycles = 0;
+    state.lastTime = -1;
+    state.audioZeroCycles = 0;
+    state.audioRecDone = false;
+
+    saveLast(ch, state.playSource);
+    $('splash').classList.add('hide');
+    showOsd(`Canal ${safeIdx + 1} • ${ch.name}`, 'Sintonizando');
+    setSpin(true);
+    renderContent();
+
+    clearTimeout(state.zapTimer);
+    state.zapTimer = setTimeout(() => {
+      startStream(ch, 0);
+    }, 180);
+  }
+
+  function startStream(ch, engIdx = 0) {
+    if (!state.currentCh || state.currentCh.url !== ch.url) return;
+    destroyPlayers();
+
+    const engInfo = engines(ch.url);
+    if (engInfo.unsupported) {
+      setSpin(false);
+      showOsd(`Canal ${state.playSource.index + 1} • ${ch.name}`, 'Error');
+      toast(`Protocolo ${engInfo.unsupported} no es compatible con navegadores. En Astra usa la salida HTTP.`);
+      return;
+    }
+
+    const engList = engInfo.list;
+    const engine = engList[engIdx] || engList[0];
+    state.activeEngine = engine;
+    state.activeEngIdx = engIdx;
+    state.activeEngList = engList;
+
+    const onSuccess = () => {
+      if (!state.currentCh || state.currentCh.url !== ch.url) return;
+      state.rec = 0;
+      state.stallCycles = 0;
+      setSpin(false);
+      saveWk(ch.url, engine);
+      showOsd(`Canal ${state.playSource.index + 1} • ${ch.name}`, 'En vivo');
+      wakeTopBar();
+    };
+
+    const onFail = () => {
+      if (!state.currentCh || state.currentCh.url !== ch.url) return;
+      if (engIdx + 1 < engList.length) {
+        startStream(ch, engIdx + 1);
+      } else {
+        scheduleReconnect(ch);
+      }
+    };
+
+    if (engine === 'hls' && window.Hls && Hls.isSupported()) {
+      const hls = new Hls({
+        maxBufferSize: 60 * 1000 * 1000,
+        maxBufferLength: 20,
+        maxMaxBufferLength: 40,
+        liveSyncDurationCount: 4,
+        liveMaxLatencyDurationCount: 10,
+        manifestLoadingTimeOut: 7000,
+        fragLoadingTimeOut: 10000,
+        levelLoadingTimeOut: 7000,
+        manifestLoadingMaxRetry: 3,
+        levelLoadingMaxRetry: 3,
+        fragLoadingMaxRetry: 4,
+        enableWorker: true,
+        lowLatencyMode: false
+      });
+      state.hls = hls;
+      hls.loadSource(ch.url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        attemptPlay(onSuccess);
+      });
+      hls.on(Hls.Events.ERROR, (ev, data) => {
+        if (data && data.fatal) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            onFail();
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+          } else {
+            onFail();
+          }
+        }
+      });
+      return;
+    }
+
+    if (engine === 'ts' && window.mpegts && mpegts.isSupported()) {
+      try {
+        const player = mpegts.createPlayer(
+          { type: 'mpegts', isLive: true, url: ch.url },
+          {
+            enableWorker: true,
+            liveBufferLatencyChasing: true,
+            liveBufferLatencyMaxLatency: 3.5,
+            liveBufferLatencyMinRemain: 0.8
+          }
+        );
+        state.tsPlayer = player;
+        player.attachMediaElement(video);
+        player.load();
+        player.on(mpegts.Events.ERROR, () => onFail());
+        attemptPlay(onSuccess);
+        return;
+      } catch {
+        onFail();
+        return;
+      }
+    }
+
+    // Motor nativo (nat)
+    video.src = ch.url;
+    const errHandler = () => {
+      video.removeEventListener('error', errHandler);
+      onFail();
+    };
+    const playHandler = () => {
+      video.removeEventListener('playing', playHandler);
+      onSuccess();
+    };
+    video.addEventListener('error', errHandler, { once: true });
+    video.addEventListener('playing', playHandler, { once: true });
+    attemptPlay(onSuccess);
+  }
+
+  function attemptPlay(onOk) {
+    video.muted = false;
+    video.volume = 1;
+    const p = video.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (onOk) onOk();
+      }).catch(() => {
+        // Si el navegador bloqueó autoplay con sonido, iniciar muteado y desmutear en primer gesto
+        video.muted = true;
+        video.play().then(() => {
+          if (onOk) onOk();
+        }).catch(() => {});
+      });
+    }
+  }
+
+  function scheduleReconnect(ch) {
+    if (!state.currentCh || state.currentCh.url !== ch.url) return;
+    clearTimeout(state.recTimer);
+    setSpin(true);
+
+    if (state.rec >= 6) {
+      showOsd(`Canal ${state.playSource.index + 1} • ${ch.name}`, 'Reconectando');
+      state.recTimer = setTimeout(() => {
+        state.rec = 3;
+        startStream(ch, 0);
+      }, 15000);
+      return;
+    }
+
+    state.rec++;
+    showOsd(`Canal ${state.playSource.index + 1} • ${ch.name}`, 'Reconectando');
+    const delay = Math.min(4000, 900 * state.rec);
+    state.recTimer = setTimeout(() => {
+      startStream(ch, 0);
+    }, delay);
+  }
+
+  // Vigilante de congelamiento cada 2s
+  setInterval(() => {
+    if (!state.currentCh || video.paused) return;
+    const ct = video.currentTime;
+    if (state.lastTime >= 0 && Math.abs(ct - state.lastTime) < 0.01) {
+      state.stallCycles++;
+      if (state.stallCycles === 3 && state.hls) {
+        try { state.hls.startLoad(); } catch {}
+      } else if (state.stallCycles >= 5) {
+        state.stallCycles = 0;
+        scheduleReconnect(state.currentCh);
+      }
+    } else {
+      state.stallCycles = 0;
+      if (!video.paused && ct > 0) setSpin(false);
+    }
+    state.lastTime = ct;
+  }, 2000);
+
+  // Vigilante de audio cada 3s y desmuteo por gesto
+  function unlockAudio() {
+    if (video.muted) video.muted = false;
+    if (video.volume < 1) video.volume = 1;
+  }
+  ['keydown', 'click', 'touchstart', 'pointerdown'].forEach((ev) => {
+    window.addEventListener(ev, () => {
+      unlockAudio();
+      wakeTopBar();
+    }, { passive: true });
+  });
+
+  setInterval(() => {
+    if (!state.currentCh) return;
+    if (video.muted || video.volume < 1) {
+      video.volume = 1;
+      video.muted = false;
+    }
+    if (!video.paused && video.currentTime > 0 && typeof video.webkitAudioDecodedByteCount === 'number') {
+      if (video.webkitAudioDecodedByteCount === 0) {
+        state.audioZeroCycles++;
+        if (state.audioZeroCycles >= 2 && !state.audioRecDone) {
+          state.audioRecDone = true;
+          scheduleReconnect(state.currentCh);
+        }
+      } else {
+        state.audioZeroCycles = 0;
+      }
+    }
+  }, 3000);
+
+  window.addEventListener('online', () => {
+    if (state.currentCh) {
+      toast('Conexión recuperada. Reconectando…');
+      state.rec = 0;
+      startStream(state.currentCh, 0);
+    }
+  });
+
+  video.addEventListener('waiting', () => { if (state.currentCh) setSpin(true); });
+  video.addEventListener('playing', () => {
+    setSpin(false);
+    if (state.currentCh && state.playSource) {
+      showOsd(`Canal ${state.playSource.index + 1} • ${state.currentCh.name}`, 'En vivo');
+    }
+  });
+
+  /* =========================================================
+     11. ZAPPING, NÚMEROS Y MENÚ
+  ========================================================= */
+  function getActivePlayPool() {
+    if (state.playSource && state.playSource.channels && state.playSource.channels.length) {
+      return state.playSource;
+    }
+    const w = getWesternChannels();
+    if (w.length) return { channels: w, index: -1, type: 'western', listId: 'western' };
+    if (state.favs.length) return { channels: state.favs, index: -1, type: 'fav', listId: 'fav' };
+    if (state.lists.length && state.lists[0].ch.length) {
+      const l = state.lists[0];
+      return {
+        channels: l.ch.map((c) => ({ ...c, listId: l.id, listName: l.name })),
+        index: -1,
+        type: 'custom',
+        listId: l.id
+      };
+    }
+    return null;
+  }
+
+  function stepChannel(delta) {
+    const pool = getActivePlayPool();
+    if (!pool || !pool.channels.length) {
+      toast('No hay canales disponibles');
+      return;
+    }
+    const nextIdx = pool.index < 0 ? 0 : pool.index + delta;
+    tuneChannel(pool.channels, nextIdx, pool.type, pool.listId);
+  }
+
+  function pushChannelDigit(d) {
+    state.numBuffer += d;
+    showOsd(`Canal ${state.numBuffer}_`, 'Ir a canal…', true);
+    clearTimeout(state.numTimer);
+    state.numTimer = setTimeout(() => {
+      const n = parseInt(state.numBuffer, 10);
+      state.numBuffer = '';
+      const pool = getActivePlayPool();
+      if (!pool || !pool.channels.length || isNaN(n) || n < 1) {
+        $('osd').classList.remove('show');
+        return;
+      }
+      if (n > pool.channels.length) {
+        toast(`Canal ${n} no existe (máx ${pool.channels.length})`);
+        return;
+      }
+      tuneChannel(pool.channels, n - 1, pool.type, pool.listId);
+    }, 1500);
+  }
+
+  function openMenu() {
+    state.menuOpen = true;
+    $('menu').classList.add('open');
+    wakeTopBar();
+    renderContent();
+  }
+
+  function closeMenu() {
+    state.menuOpen = false;
+    $('menu').classList.remove('open');
+    wakeTopBar();
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  function showDiagnostic() {
+    const eng = state.activeEngine || '—';
+    const res = video.videoWidth ? `${video.videoWidth}x${video.videoHeight}` : '—';
+    const net = navigator.onLine ? 'Online' : 'Offline';
+    toast(`Diag · Motor:${eng} · Res:${res} · Red:${net} · Rec:${state.rec}`, 4200);
+  }
+
+  /* =========================================================
+     12. CONTROL REMOTO Y TECLADO
+  ========================================================= */
+  function isTypingEl(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable;
+  }
+
+  function getFocusableMenuEls() {
+    return Array.from($('menu').querySelectorAll('button, input, textarea'))
+      .filter((el) => el.offsetParent !== null && !el.disabled);
+  }
+
+  function moveFocusInMenu(dir) {
+    const els = getFocusableMenuEls();
+    if (!els.length) return;
+    const idx = els.indexOf(document.activeElement);
+    if (idx < 0) {
+      els[0].focus();
+      return;
+    }
+    const next = (idx + dir + els.length) % els.length;
+    els[next].focus();
+    els[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function jumpChannelFocus(delta) {
+    const rows = Array.from($('list-content').querySelectorAll('.ch-play'));
+    if (!rows.length) return;
+    const cur = document.activeElement;
+    const rowEl = cur && cur.closest ? cur.closest('.ch-row') : null;
+    const curBtn = rowEl ? rowEl.querySelector('.ch-play') : null;
+    const idx = rows.indexOf(curBtn);
+    const targetIdx = idx < 0
+      ? 0
+      : Math.max(0, Math.min(rows.length - 1, idx + delta));
+    rows[targetIdx].focus();
+    rows[targetIdx].scrollIntoView({ block: 'nearest' });
+  }
+
+  function getFocusedChannelObj() {
+    const cur = document.activeElement;
+    const row = cur && cur.closest ? cur.closest('.ch-row') : null;
+    if (!row) return null;
+    const u = row.dataset.chUrl;
+    const l = row.dataset.chList;
+    if (l === 'western') {
+      return getWesternChannels().find((c) => c.url === u) || null;
+    }
+    if (state.tab === 'fav') {
+      return state.favs.find((f) => f.url === u && f.listId === l) || null;
+    }
+    const list = state.lists.find((x) => x.id === l);
+    if (list) {
+      const found = list.ch.find((c) => c.url === u);
+      if (found) return { ...found, listId: list.id, listName: list.name };
+    }
+    return null;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const key = e.key;
+    const code = e.keyCode || e.which;
+    const typing = isTypingEl(document.activeElement);
+
+    // Teclas multimedia / colores universales
+    const isYellow = key === 'ColorF2Yellow' || code === 405 || (!typing && (key === 't' || key === 'T'));
+    const isGreen  = key === 'ColorF1Green'  || code === 404 || (!typing && (key === 'f' || key === 'F'));
+    const isRed    = key === 'ColorF0Red'    || code === 403 || (!typing && key === 'Delete');
+
+    if (isYellow) {
+      e.preventDefault();
+      toggleTheme();
+      return;
+    }
+
+    if (!typing && (key === 'd' || key === 'D')) {
+      e.preventDefault();
+      showDiagnostic();
+      return;
+    }
+
+    if (key === 'MediaPlayPause' || key === 'Play' || key === 'Pause') {
+      e.preventDefault();
+      if (video.paused) video.play().catch(() => {});
+      else video.pause();
+      return;
+    }
+
+    // MENÚ ABIERTO
+    if (state.menuOpen) {
+      if (key === 'Escape' || key === 'GoBack' || key === 'BrowserBack' || code === 461 || (!typing && key === 'Backspace')) {
+        e.preventDefault();
+        closeMenu();
+        return;
+      }
+
+      if (isGreen) {
+        const ch = getFocusedChannelObj();
+        if (ch) {
+          e.preventDefault();
+          toggleFav(ch);
+        }
+        return;
+      }
+
+      if (isRed) {
+        const ch = getFocusedChannelObj();
+        if (ch) {
+          e.preventDefault();
+          const k = ch.listId + '|' + ch.url;
+          const now = Date.now();
+          if (now - (state.delChKeyMap[k] || 0) <= 3000) {
+            delete state.delChKeyMap[k];
+            deleteChannel(ch);
+          } else {
+            state.delChKeyMap[k] = now;
+            toast('Pulsa ROJO / Supr otra vez para eliminar «' + ch.name + '»');
+          }
+        }
+        return;
+      }
+
+      if (key === 'PageDown' || key === 'ChannelDown' || key === 'MediaFastForward' || code === 428) {
+        e.preventDefault();
+        jumpChannelFocus(6);
+        return;
+      }
+      if (key === 'PageUp' || key === 'ChannelUp' || key === 'MediaRewind' || code === 427) {
+        e.preventDefault();
+        jumpChannelFocus(-6);
+        return;
+      }
+
+      if (!typing) {
+        if (key === 'ArrowDown') {
+          e.preventDefault();
+          moveFocusInMenu(1);
+          return;
+        }
+        if (key === 'ArrowUp') {
+          e.preventDefault();
+          moveFocusInMenu(-1);
+          return;
+        }
+        if (key === 'ArrowRight') {
+          e.preventDefault();
+          moveFocusInMenu(1);
+          return;
+        }
+        if (key === 'ArrowLeft') {
+          e.preventDefault();
+          moveFocusInMenu(-1);
+          return;
+        }
+      }
+      return;
+    }
+
+    // MENÚ CERRADO
+    if (key === 'Enter' || key === 'OK' || key === ' ' || code === 13) {
+      e.preventDefault();
+      openMenu();
+      return;
+    }
+
+    if (
+      key === 'ArrowDown' || key === 'ArrowRight' ||
+      key === 'ChannelUp' || key === 'PageUp' ||
+      key === 'MediaFastForward' || key === 'MediaTrackNext' || code === 427
+    ) {
+      e.preventDefault();
+      stepChannel(1);
+      return;
+    }
+
+    if (
+      key === 'ArrowUp' || key === 'ArrowLeft' ||
+      key === 'ChannelDown' || key === 'PageDown' ||
+      key === 'MediaRewind' || key === 'MediaTrackPrevious' || code === 428
+    ) {
+      e.preventDefault();
+      stepChannel(-1);
+      return;
+    }
+
+    if (/^[0-9]$/.test(key)) {
+      e.preventDefault();
+      pushChannelDigit(key);
+    }
+  });
+
+  /* =========================================================
+     13. EVENTOS DE INTERFAZ Y ARRANQUE
+  ========================================================= */
+  function bindEvents() {
+    $('btn-prev').onclick = () => stepChannel(-1);
+    $('btn-next').onclick = () => stepChannel(1);
+    $('btn-theme').onclick = toggleTheme;
+    $('btn-fs').onclick = toggleFullscreen;
+    $('btn-menu').onclick = () => (state.menuOpen ? closeMenu() : openMenu());
+    $('btn-close-menu').onclick = closeMenu;
+
+    $('splash').onclick = () => openMenu();
+
+    $('search').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderContent();
+    });
+
+    $('chk-auto').checked = state.autoStart;
+    $('chk-auto').addEventListener('change', (e) => {
+      state.autoStart = e.target.checked;
+      localStorage.setItem(K_AUTO, state.autoStart ? '1' : '0');
+    });
+
+    document.querySelectorAll('#tabs .tab-btn').forEach((btn) => {
+      btn.onclick = () => setTab(btn.dataset.tab);
+    });
+
+    ['nom', 'url', 'txt'].forEach((id) => {
+      $(id).addEventListener('focus', () => { state.lastFocusInput = id; });
+    });
+
+    $('btn-load-url').onclick = handleLoadUrl;
+    $('btn-osk').onclick = () => $('osk').classList.toggle('show');
+    $('btn-file').onclick = () => $('fileIn').click();
+    $('fileIn').addEventListener('change', (e) => handleFilesChosen(e.target.files));
+    $('btn-upd-all').onclick = refreshAllLists;
+    $('btn-load-txt').onclick = handleLoadText;
+    $('btn-restore-west').onclick = restoreWestern;
+  }
+
+  function init() {
+    loadStorageState();
+    setTheme(state.theme);
+    updateClock();
+    setInterval(updateClock, 15000);
+    buildOSK();
+    bindEvents();
+    setTab('western');
+
+    // Auto-inicio en 3 pasos: guardar -> leer readLast() verificando existencia -> reproducir inmediato
+    if (state.autoStart) {
+      const last = readLast();
+      if (last && last.channels && last.channels.length) {
+        tuneChannel(last.channels, last.index, last.type, last.listId);
+      }
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
